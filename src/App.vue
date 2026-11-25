@@ -83,7 +83,6 @@
         </div>
       </section>
 
-      <!-- Blog 首页：点击 BLOG 先进入纯白首屏，向下滚动后才进入 Blog 内容页。 -->
       <section
         id="blog"
         ref="blog"
@@ -93,26 +92,18 @@
         :inert="page !== 2 || transitioning ? '' : null"
         :aria-hidden="page !== 2 ? 'true' : null"
       >
-        <div ref="blogVisual" class="slide__visual">
-          <BlogHome />
-          <PageSurface :items="archiveCards" current="blog" :busy="transitioning" :surface="false" light @navigate="navigateCategory" />
-        </div>
-      </section>
-      <!-- Blog 首页结束 -->
-
-      <!-- Blog 内容页：从 Blog 首页向下滚动进入，向上滚动返回纯白首屏。 -->
-      <section
-        id="blog-content"
-        ref="blogContent"
-        class="slide slide--blog"
-        tabindex="-1"
-        aria-labelledby="blog-heading"
-        :inert="page !== 3 || transitioning ? '' : null"
-        :aria-hidden="page !== 3 ? 'true' : null"
-      >
-        <div ref="blogContentVisual" class="slide__visual slide__body slide__body--archive">
-          <PageSurface :items="archiveCards" current="blog" :busy="transitioning" light @navigate="navigateCategory" />
-          <BlogContent :busy="transitioning" @back="returnToCategories" />
+        <div ref="blogVisual" class="slide__visual slide__visual--blog">
+          <BlogHome
+            ref="blogPoster"
+            :items="archiveCards"
+            :active="page === 2 || blogLeaving"
+            :busy="transitioning"
+            :start-in-archive="blogArchiveAtEntry"
+            :reduced="reducedMotion"
+            @navigate="navigateCategory"
+            @back="returnToCategories"
+            @location="onBlogLocation"
+          />
         </div>
       </section>
 
@@ -123,12 +114,12 @@
         class="slide slide--backend"
         tabindex="-1"
         aria-labelledby="backend-login-heading"
-        :inert="page !== 4 || transitioning ? '' : null"
-        :aria-hidden="page !== 4 ? 'true' : null"
+        :inert="page !== 3 || transitioning ? '' : null"
+        :aria-hidden="page !== 3 ? 'true' : null"
       >
         <div ref="backendVisual" class="slide__visual">
           <PageSurface :items="archiveCards" current="backend" :busy="transitioning" :surface="false" light @navigate="navigateCategory" />
-          <BackendLogin :active="page === 4 && !transitioning" @back="returnToCategories" />
+          <BackendLogin :active="page === 3 && !transitioning" @back="returnToCategories" />
         </div>
       </section>
 
@@ -139,8 +130,8 @@
         class="slide slide--blank"
         tabindex="-1"
         aria-label="Works 页面"
-        :inert="page !== 5 || transitioning ? '' : null"
-        :aria-hidden="page !== 5 ? 'true' : null"
+        :inert="page !== 4 || transitioning ? '' : null"
+        :aria-hidden="page !== 4 ? 'true' : null"
       >
         <div ref="worksVisual" class="slide__visual">
           <PageSurface :items="archiveCards" current="works" :busy="transitioning" :surface="false" light @navigate="navigateCategory" />
@@ -155,8 +146,8 @@
         class="slide slide--blank"
         tabindex="-1"
         aria-label="Me 页面"
-        :inert="page !== 6 || transitioning ? '' : null"
-        :aria-hidden="page !== 6 ? 'true' : null"
+        :inert="page !== 5 || transitioning ? '' : null"
+        :aria-hidden="page !== 5 ? 'true' : null"
       >
         <div ref="meVisual" class="slide__visual">
           <PageSurface :items="archiveCards" current="me" :busy="transitioning" :surface="false" light @navigate="navigateCategory" />
@@ -180,7 +171,6 @@ import IntroScrollHint from './components/IntroScrollHint.vue'
 import PageSurface from './components/PageSurface.vue'
 import InkReveal from './components/InkReveal.vue'
 import BlogHome from './components/BlogHome.vue'
-import BlogContent from './components/BlogContent.vue'
 import BackendLogin from './components/BackendLogin.vue'
 import UnderConstruction from './components/UnderConstruction.vue'
 
@@ -190,21 +180,21 @@ const FRAME_URLS = Array.from({ length: 10 }, (_, i) =>
 
 const ASSET_ROOT = process.env.BASE_URL
 const ARCHIVE_CARDS = [
-  { id: 'home', number: '01', label: 'HOME', targetPage: 0, href: '#intro', fit: 'contain', positionX: 0.5,
+  { id: 'home', number: '01', label: 'HOME', targetPage: 0, href: '#intro',
     lineSrc: `${ASSET_ROOT}home/line.png`, colorSrc: `${ASSET_ROOT}home/color.webp` },
   { id: 'blog', number: '02', label: 'BLOG', targetPage: 2, href: '#blog', fit: 'cover', positionX: 0.72,
     lineSrc: `${ASSET_ROOT}archive/2-1.png`, colorSrc: `${ASSET_ROOT}archive/2-2.webp` },
-  { id: 'works', number: '03', label: 'WORKS', targetPage: 5, href: '#works', fit: 'cover', positionX: 0.75,
+  { id: 'works', number: '03', label: 'WORKS', targetPage: 4, href: '#works', fit: 'cover', positionX: 0.75,
     lineSrc: `${ASSET_ROOT}archive/3-1.png`, colorSrc: `${ASSET_ROOT}archive/3-2.webp` },
-  { id: 'me', number: '04', label: 'ME', targetPage: 6, href: '#me', fit: 'cover', positionX: 0.7,
+  { id: 'me', number: '04', label: 'ME', targetPage: 5, href: '#me', fit: 'cover', positionX: 0.7,
     lineSrc: `${ASSET_ROOT}archive/4-1.png`, colorSrc: `${ASSET_ROOT}archive/4-2.webp` },
-  { id: 'backend', number: '05', label: 'BACKEND', targetPage: 4, href: '#backend-login', fit: 'cover', positionX: 0.5,
+  { id: 'backend', number: '05', label: 'BACKEND', targetPage: 3, href: '#backend-login', fit: 'cover',
     lineSrc: `${ASSET_ROOT}archive/5-1.png`, colorSrc: `${ASSET_ROOT}archive/5-2.webp` }
 ]
 
 export default {
   name: 'App',
-  components: { MessageBoard, IntroAction, IntroScrollHint, PageSurface, InkReveal, BlogHome, BlogContent, BackendLogin, UnderConstruction },
+  components: { MessageBoard, IntroAction, IntroScrollHint, PageSurface, InkReveal, BlogHome, BackendLogin, UnderConstruction },
   setup() {
     const intro = ref(null)
     const introVisual = ref(null)
@@ -214,8 +204,7 @@ export default {
     const bodyOneVisual = ref(null)
     const blog = ref(null)
     const blogVisual = ref(null)
-    const blogContent = ref(null)
-    const blogContentVisual = ref(null)
+    const blogPoster = ref(null)
     const backend = ref(null)
     const backendVisual = ref(null)
     const works = ref(null)
@@ -224,9 +213,12 @@ export default {
     const meVisual = ref(null)
     const mask = ref(null)
     const page = ref(0)
+    const blogArchiveAtEntry = ref(false)
+    const blogLeaving = ref(false)
     const activeCategory = ref('home')
     const inkComponents = new Map()
     const transitioning = ref(false)
+    const reducedMotion = ref(false)
     const failed = ref(false)
     const introStarted = ref(false)
     const gesture = createWheelGesture()
@@ -234,9 +226,12 @@ export default {
     let exposure
     let images
     let pager
+    let sections
     let motionPreference
     let disposed = false
+    let historyPending = false
     let resizeFrame = 0
+    let initialFocusFrame = 0
     let touch = null
     let previousRestoration
     const pointerCards = new Set()
@@ -358,10 +353,7 @@ export default {
       if (exposing || (lastFrame && delta > 0)) {
         if (exposure.input(delta) === 'exit') {
           // 满屏白光与转场遮罩同色，定位后再揭示正文。
-          mask.value.style.backgroundColor = '#fff'
-          void pager.goTo(1).then(() => {
-            if (!disposed) mask.value.style.backgroundColor = ''
-          })
+          void navigateTo('content-one', { whiteMask: true })
         }
         return
       }
@@ -385,12 +377,7 @@ export default {
     }
 
     function turnPage(direction) {
-      if (pager.index >= 4) return
-      // Home 专区为第 0～1 屏，Blog 专区为第 2～3 屏；滚动只在当前专区内翻页。
-      const first = pager.index >= 2 ? 2 : 0
-      const target = pager.index + direction
-      if (target < first || target > first + 1) return
-      return pager.goTo(target)
+      if (pager.index === 1 && direction < 0) return navigateTo('intro', { directional: true })
     }
 
     function skipIntro() {
@@ -398,29 +385,75 @@ export default {
       introStarted.value = true
       sequence.destroy()
       exposure.destroy()
-      touch = null
-      gesture.block(performance.now())
-      return pager.goTo(1)
+      return navigateTo('content-one')
     }
 
-    async function navigateCategory(id) {
-      const card = ARCHIVE_CARDS.find(card => card.id === id)
-      if (!pager || pager.busy || disposed || !card) return
+    function routeIndex(route) {
+      const sectionId = route === 'blog-content' ? 'blog' : route
+      return sections.findIndex(section => section.id === sectionId)
+    }
+
+    function readLocation() {
+      const route = window.location.hash.slice(1)
+      return routeIndex(route) < 0 ? 'intro' : route
+    }
+
+    function pushLocation(route) {
+      const hash = `#${route}`
+      if ((window.location.hash || '#intro') !== hash) {
+        window.history.pushState(window.history.state, '', hash)
+      }
+    }
+
+    async function navigateTo(route, { fromHistory = false, directional = false, whiteMask = false } = {}) {
+      if (!pager || disposed) return
+      if (pager.busy) {
+        if (fromHistory) historyPending = true
+        return
+      }
+      const index = routeIndex(route)
+      if (index < 0) return
+      if (fromHistory) pager.align()
+      else pushLocation(route)
+
+      if (index === pager.index) {
+        if (route === 'blog-content') blogPoster.value?.openArchive()
+        if (route === 'blog') blogPoster.value?.backToPoster()
+        return
+      }
+
+      blogArchiveAtEntry.value = route === 'blog-content'
       touch = null
       gesture.block(performance.now())
-      // 卡片和各页顶部导航共用目标配置；BLOG 始终先进入纯白首页。
-      await pager.goTo(card.targetPage)
+      try {
+        return await pager.goTo(index, { directional, whiteMask })
+      } finally {
+        if (!disposed && historyPending) {
+          historyPending = false
+          onLocationChange()
+        }
+      }
+    }
+
+    function onLocationChange() {
+      void navigateTo(readLocation(), { fromHistory: true })
+    }
+
+    function onBlogLocation(route) {
+      if (pager?.index === 2 && !pager.busy) pushLocation(route)
+    }
+
+    function navigateCategory(id) {
+      const card = ARCHIVE_CARDS.find(card => card.id === id)
+      if (card) return navigateTo(card.href.slice(1))
     }
 
     function returnToCategories() {
-      if (!pager || pager.busy || disposed) return
-      touch = null
-      gesture.block(performance.now())
-      return pager.goTo(1)
+      return navigateTo('content-one')
     }
 
     function onWheel(event) {
-      if (pager.index === 4) return
+      if (pager.index === 2 || pager.index === 3) return
       if (event.defaultPrevented || event.ctrlKey || !event.cancelable) return
       if (Math.abs(event.deltaX) > Math.abs(event.deltaY) || event.deltaY === 0) return
       event.preventDefault()
@@ -428,7 +461,7 @@ export default {
     }
 
     function onKeydown(event) {
-      if (pager.index === 4) return
+      if (pager.index === 2 || pager.index === 3) return
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
       if (event.target.closest?.('button, a, input, textarea, select, [contenteditable], [role="slider"]')) return
       const direction = {
@@ -454,7 +487,7 @@ export default {
     }
 
     function onTouchMove(event) {
-      if (pager.index === 4) return
+      if (pager.index === 2 || pager.index === 3) return
       if (!touch || event.touches.length !== 1) return
       const next = event.touches[0]
       const delta = touch.y - next.clientY
@@ -468,6 +501,7 @@ export default {
     function onTouchEnd() { touch = null }
 
     function onMotionChange(event) {
+      reducedMotion.value = event.matches
       sequence.setReducedMotion(event.matches)
       exposure.setReducedMotion(event.matches)
       pager.setReducedMotion(event.matches)
@@ -487,8 +521,29 @@ export default {
       sequence.wake()
     }
 
+    function focusTarget(index) {
+      if (index === 2 && blogArchiveAtEntry.value) {
+        return blog.value.querySelector('#blog-content')
+      }
+      if (index === 3) return backend.value.querySelector('#backend-username')
+      return sections[index]
+    }
+
+    function setPage(index) {
+      page.value = index
+      const category = ARCHIVE_CARDS.find(card => card.targetPage === index)
+      if (category) activeCategory.value = category.id
+      if (index !== 1) {
+        pointerCards.clear()
+        keyboardCards.clear()
+        touchCards.clear()
+        for (const card of ARCHIVE_CARDS) syncInk(card.id)
+      }
+    }
+
     onMounted(() => {
       motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+      reducedMotion.value = motionPreference.matches
       previousRestoration = window.history.scrollRestoration
       window.history.scrollRestoration = 'manual'
       document.documentElement.classList.add('slideshow-active')
@@ -498,10 +553,16 @@ export default {
         },
         onError: () => { if (!disposed) failed.value = true }
       })
+      sections = [intro.value, bodyOne.value, blog.value, backend.value, works.value, me.value]
+      const initialRoute = readLocation()
+      const initialIndex = routeIndex(initialRoute)
+      blogArchiveAtEntry.value = initialRoute === 'blog-content'
       pager = createSlidePager({
-        sections: [intro.value, bodyOne.value, blog.value, blogContent.value, backend.value, works.value, me.value],
-        visuals: [introVisual.value, bodyOneVisual.value, blogVisual.value, blogContentVisual.value, backendVisual.value, worksVisual.value, meVisual.value],
+        sections,
+        visuals: [introVisual.value, bodyOneVisual.value, blogVisual.value, backendVisual.value, worksVisual.value, meVisual.value],
         mask: mask.value,
+        initialIndex,
+        focusTarget,
         reducedMotion: motionPreference.matches,
         beforeEnter(target) {
           if (target === 0) resetIntro()
@@ -510,26 +571,30 @@ export default {
             exposure.destroy()
           }
         },
-        onIndex: index => {
-          page.value = index
-          const category = ARCHIVE_CARDS.find(card => card.targetPage === index)
-          if (category) activeCategory.value = category.id
-          else if (index === 3) activeCategory.value = 'blog'
-          if (index !== 1) {
-            pointerCards.clear()
-            keyboardCards.clear()
-            touchCards.clear()
-            for (const card of ARCHIVE_CARDS) syncInk(card.id)
-          }
-        },
-        onBusy: value => { transitioning.value = value }
+        onIndex: setPage,
+        onBusy: value => {
+          blogLeaving.value = value && page.value === 2
+          transitioning.value = value
+        }
       })
+      setPage(initialIndex)
       resetIntro()
       images.ensure(1)
       pager.align()
+      if (initialIndex !== 0) {
+        initialFocusFrame = requestAnimationFrame(() => {
+          initialFocusFrame = 0
+          if (pager.busy || pager.index !== initialIndex || readLocation() !== initialRoute) return
+          pager.align()
+          focusTarget(initialIndex)?.focus({ preventScroll: true })
+        })
+      }
       window.addEventListener('wheel', onWheel, { passive: false })
       window.addEventListener('keydown', onKeydown)
       window.addEventListener('resize', onResize, { passive: true })
+      window.addEventListener('load', onResize, { once: true })
+      window.addEventListener('popstate', onLocationChange)
+      window.addEventListener('hashchange', onLocationChange)
       window.addEventListener('touchstart', onTouchStart, { passive: true })
       window.addEventListener('touchmove', onTouchMove, { passive: false })
       window.addEventListener('touchend', onTouchEnd, { passive: true })
@@ -542,12 +607,16 @@ export default {
       window.removeEventListener('wheel', onWheel)
       window.removeEventListener('keydown', onKeydown)
       window.removeEventListener('resize', onResize)
+      window.removeEventListener('load', onResize)
+      window.removeEventListener('popstate', onLocationChange)
+      window.removeEventListener('hashchange', onLocationChange)
       window.removeEventListener('touchstart', onTouchStart)
       window.removeEventListener('touchmove', onTouchMove)
       window.removeEventListener('touchend', onTouchEnd)
       window.removeEventListener('touchcancel', onTouchEnd)
       motionPreference?.removeEventListener('change', onMotionChange)
       if (resizeFrame) cancelAnimationFrame(resizeFrame)
+      if (initialFocusFrame) cancelAnimationFrame(initialFocusFrame)
       sequence?.destroy()
       exposure?.destroy()
       pager?.destroy()
@@ -559,10 +628,10 @@ export default {
     return {
       intro, introVisual, stage, title,
       bodyOne, bodyOneVisual,
-      blog, blogVisual, blogContent, blogContentVisual,
+      blog, blogVisual, blogPoster, blogArchiveAtEntry, blogLeaving, onBlogLocation,
       backend, backendVisual,
       works, worksVisual, me, meVisual,
-      mask, page, transitioning, failed, introStarted, retry, skipIntro, navigateCategory, returnToCategories,
+      mask, page, transitioning, reducedMotion, failed, introStarted, retry, skipIntro, navigateCategory, returnToCategories,
       archiveCards: ARCHIVE_CARDS, activeCategory, setInkRef,
       onCardPointerEnter, onCardPointerLeave, onCardPointerDown, onCardFocus, onCardBlur
     }
@@ -609,19 +678,16 @@ body::-webkit-scrollbar { display: none; }
 
 .slide:focus { outline: none; }
 .slide--one { background: #fff; }
-.slide--blog { background: #fff; }
+.slide--blog { overflow-y: auto; overscroll-behavior-y: contain; background: #12172c; scrollbar-width: none; }
+.slide--blog::-webkit-scrollbar { display: none; }
 .slide--backend { background: #fff; }
 .slide--blank { background: #fff; }
 
 .slide__visual { position: absolute; inset: 0; }
+.slide__visual--blog { position: relative; }
 .slide__body {
-  display: flex;
   align-items: center;
-  padding: clamp(2rem, 8vw, 8rem);
 }
-
-.slide__body h2 { margin: 0; font-size: clamp(2rem, 6vw, 5rem); font-weight: 500; }
-.slide__body > h2 { position: relative; z-index: 2; }
 
 .slide__body--archive {
   display: block;

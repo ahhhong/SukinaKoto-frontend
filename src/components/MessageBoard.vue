@@ -20,7 +20,6 @@
     <div class="intro-actions">
       <div
         ref="composer"
-        class="message-composer"
         :class="{ 'message-composer--open': open }"
         @pointerenter="onPointerEnter"
         @pointerleave="hovered = false"
@@ -280,7 +279,6 @@ export default {
   gap: 8px;
   pointer-events: auto;
 }
-.message-composer { position: static; }
 .message-dialog {
   position: absolute;
   right: 0;

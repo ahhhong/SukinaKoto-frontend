@@ -24,8 +24,7 @@ macOS / Linux 使用 `npm` 替代 `npm.cmd`。
 | `src/paging/slide-pager.mjs` | 淡出、遮罩、唯一跳转、带方向的滑入和动画清理 |
 | `src/intro/sequence.mjs` | 0～1 开场进度、相邻帧透明度和最终帧退出条件 |
 | `src/intro/image-cache.mjs` | 加载、解码、预加载和错误重试 |
-| `src/intro/liquid-title.mjs` | 旧版标题的字形遮罩、羽织三角纹和分叉闪电 |
-| `src/assets/fonts/` | 标题使用的 Kaushan Script、旧版 Shojumaru 字体及 SIL Open Font License |
+| `src/assets/fonts/` | 标题使用的 Kaushan Script 字体及 SIL Open Font License |
 | `public/intro/01.webp`～`10.webp` | 当前这组新画面，按 `Desktop/11/1.png`～`10.png` 编号转换为 1920×1080 WebP，质量 92 |
 | `public/index.html` | 第一张图片的高优先级预加载 |
 | `src/main.js` | Vue 挂载入口 |

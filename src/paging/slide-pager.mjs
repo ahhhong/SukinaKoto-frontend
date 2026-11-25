@@ -5,11 +5,16 @@ export function createSlidePager({
   beforeEnter,
   onIndex,
   onBusy,
+  initialIndex = 0,
+  focusTarget = index => sections[index],
   reducedMotion = false
 }) {
-  let index = 0
+  let index = initialIndex
   let busy = false
   let disposed = false
+  let alignPending = false
+  let outgoingSection = null
+  let outgoingOffset = 0
   const animations = new Set()
   const frames = new Map()
 
@@ -46,62 +51,130 @@ export function createSlidePager({
     }
   }
 
-  async function goTo(target) {
+  function scrollToSection(target) {
+    const top = sections[target].getBoundingClientRect().top + window.scrollY
+    window.scrollTo({ top, left: 0, behavior: 'instant' })
+  }
+
+  function switchTo(target) {
+    scrollToSection(target)
+    index = target
+    onIndex(index)
+  }
+
+  function pinOutgoing() {
+    outgoingOffset -= outgoingSection.getBoundingClientRect().top
+    outgoingSection.style.transform = `translate3d(0, ${outgoingOffset}px, 0)`
+  }
+
+  function clearOutgoing() {
+    if (!outgoingSection) return
+    outgoingSection.style.opacity = ''
+    outgoingSection.style.transform = ''
+    outgoingSection.style.zIndex = ''
+    outgoingSection = null
+    outgoingOffset = 0
+  }
+
+  function align() {
+    if (disposed) return
+    if (busy) {
+      alignPending = true
+      if (outgoingSection) {
+        scrollToSection(index)
+        pinOutgoing()
+      }
+      return
+    }
+    alignPending = false
+    scrollToSection(index)
+  }
+
+  async function crossfade(target, directional) {
+    const source = sections[index]
+    const destination = visuals[target]
+    const direction = Math.sign(target - index)
+    await beforeEnter(target)
+    if (disposed) return false
+    if (reducedMotion) {
+      switchTo(target)
+      return true
+    }
+
+    const offset = directional ? direction * 10 : 0
+    const startTransform = offset ? `translate3d(0, ${offset}px, 0)` : 'none'
+    destination.style.transform = startTransform
+    switchTo(target)
+
+    // Keep the outgoing page over the destination until its opacity reaches zero.
+    outgoingSection = source
+    outgoingSection.style.zIndex = '10'
+    pinOutgoing()
+    await paint()
+    if (disposed) return false
+    await Promise.all([
+      animate(source, [{ opacity: 1 }, { opacity: 0 }], 280),
+      offset && animate(destination, [{ transform: startTransform }, { transform: 'none' }], 280)
+    ])
+    return !disposed
+  }
+
+  async function revealFromWhite(target) {
+    const source = visuals[index]
+    const destination = visuals[target]
+    const direction = Math.sign(target - index)
+    mask.style.backgroundColor = '#fff'
+    await Promise.all([
+      animate(source, [{ opacity: 1 }, { opacity: 0 }], 200),
+      animate(mask, [{ opacity: 0 }, { opacity: 1 }], 260)
+    ])
+    if (disposed) return false
+
+    await beforeEnter(target)
+    if (disposed) return false
+    const offset = reducedMotion ? 0 : direction * 32
+    const startTransform = offset ? `translate3d(0, ${offset}px, 0)` : 'none'
+    destination.style.opacity = '0'
+    destination.style.transform = startTransform
+    await paint()
+    if (disposed) return false
+
+    switchTo(target)
+    await paint()
+    if (disposed) return false
+    await Promise.all([
+      animate(destination, [
+        { opacity: 0, transform: startTransform },
+        { opacity: 1, transform: 'none' }
+      ], 440),
+      animate(mask, [{ opacity: 1 }, { opacity: 0 }], 380)
+    ])
+    if (disposed) return false
+    source.style.opacity = '1'
+    source.style.transform = 'none'
+    return true
+  }
+
+  async function goTo(target, { directional = false, whiteMask = false } = {}) {
     if (disposed || busy || target === index || target < 0 || target >= sections.length) return false
     busy = true
     onBusy(true)
-    const direction = Math.sign(target - index)
-    const source = visuals[index]
-    const destination = visuals[target]
     mask.style.pointerEvents = 'auto'
 
     try {
-      // 1. 当前视觉层淡出，遮罩盖住整个视口；文档还在原来的位置。
-      await Promise.all([
-        animate(source, [{ opacity: 1 }, { opacity: 0 }], 200),
-        animate(mask, [{ opacity: 0 }, { opacity: 1 }], 260)
-      ])
-      if (disposed) return false
-
-      await beforeEnter(target)
-      if (disposed) return false
-      const offset = reducedMotion ? 0 : direction * 32
-      destination.style.opacity = '0'
-      destination.style.transform = `translate3d(0, ${offset}px, 0)`
-      await paint()
-      if (disposed) return false
-
-      // 2. 唯一的翻页跳转：遮罩完全不透明时，真实滚动位置只更新一次。
-      const top = sections[target].getBoundingClientRect().top + window.scrollY
-      window.scrollTo({ top, left: 0, behavior: 'instant' })
-      index = target
-      onIndex(index)
-
-      // 先让目标位置在遮罩下面完成一帧绘制，再开始揭幕。
-      await paint()
-      if (disposed) return false
-
-      // 3. 向下翻页从下方进入；向上翻页从上方进入。
-      await Promise.all([
-        animate(destination, [
-          { opacity: 0, transform: `translate3d(0, ${offset}px, 0)` },
-          { opacity: 1, transform: 'translate3d(0, 0, 0)' }
-        ], 440),
-        animate(mask, [{ opacity: 1 }, { opacity: 0 }], 380)
-      ])
-      if (disposed) return false
-      // 恢复已在视口外的旧视觉层，供下一次进入时使用。
-      source.style.opacity = '1'
-      source.style.transform = 'none'
-      return true
+      return whiteMask ? await revealFromWhite(target) : await crossfade(target, directional)
     } finally {
       if (!disposed) {
         busy = false
+        if (alignPending) align()
+        clearOutgoing()
         onBusy(false)
+        mask.style.opacity = '0'
+        mask.style.backgroundColor = ''
         mask.style.pointerEvents = 'none'
         // 等 Vue 更新 inert 属性，然后只移动焦点，不再滚动页面。
         await Promise.resolve()
-        if (!disposed) sections[index].focus({ preventScroll: true })
+        if (!disposed) focusTarget(index)?.focus({ preventScroll: true })
       }
     }
   }
@@ -110,12 +183,7 @@ export function createSlidePager({
     get index() { return index },
     get busy() { return busy },
     goTo,
-    align() {
-      // 初始化或窗口尺寸变化时重新对齐，不参与翻页动画。
-      if (disposed || busy) return
-      const top = sections[index].getBoundingClientRect().top + window.scrollY
-      window.scrollTo({ top, left: 0, behavior: 'instant' })
-    },
+    align,
     setReducedMotion(value) {
       reducedMotion = value
       if (value) for (const animation of animations) animation.finish()
@@ -129,7 +197,9 @@ export function createSlidePager({
         resolve()
       }
       frames.clear()
+      clearOutgoing()
       mask.style.opacity = '0'
+      mask.style.backgroundColor = ''
       mask.style.pointerEvents = 'none'
     }
   }

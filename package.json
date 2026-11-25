@@ -6,7 +6,7 @@
     "serve": "vue-cli-service serve",
     "build": "vue-cli-service build",
     "lint": "vue-cli-service lint --ext .js,.mjs,.vue",
-    "test": "node --test tests/sequence.test.mjs tests/gesture.test.mjs tests/messages.test.mjs"
+    "test": "node --test tests/sequence.test.mjs tests/gesture.test.mjs tests/messages.test.mjs tests/slide-pager.test.mjs"
   },
   "dependencies": {
     "core-js": "^3.8.3",
@@ -32,13 +32,11 @@
     ],
     "parserOptions": {
       "parser": "@babel/eslint-parser"
-    },
-    "rules": {}
+    }
   },
   "browserslist": [
     "> 1%",
     "last 2 versions",
-    "not dead",
-    "not ie 11"
+    "not dead"
   ]
 }

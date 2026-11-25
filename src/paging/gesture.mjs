@@ -19,14 +19,12 @@ export function createWheelGesture({ threshold = 90, idleMs = 220 } = {}) {
       // 翻页判定：累计输入达到阈值，只返回一次方向。
       if (Math.abs(total) < threshold) return 0
       consumed = true
-      total = 0
       return Math.sign(delta)
     },
     block(time) {
       // 转场期间仍记录输入时间，防止惯性尾流变成新的翻页。
       lastTime = time
       consumed = true
-      total = 0
     },
     reset() {
       lastTime = -Infinity
