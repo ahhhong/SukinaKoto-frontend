@@ -56,12 +56,12 @@
                 :id="`category-${card.id}`"
                 type="button"
                 class="archive__card"
-                :class="`archive__card--${card.id}`"
+                :class="[`archive__card--${card.id}`, { 'archive__card--entering': enteringCard === card.id }]"
                 :aria-label="card.label"
-                @click="navigateCategory(card.id)"
+                @click="onCardClick(card.id, $event)"
                 @pointerenter="onCardPointerEnter(card.id, $event)"
+                @pointermove="onCardPointerMove(card.id, $event)"
                 @pointerleave="onCardPointerLeave(card.id, $event)"
-                @pointerdown="onCardPointerDown(card.id, $event)"
                 @focus="onCardFocus(card.id, $event)"
                 @blur="onCardBlur(card.id)"
               >
@@ -93,16 +93,24 @@
         :aria-hidden="page !== 2 ? 'true' : null"
       >
         <div ref="blogVisual" class="slide__visual slide__visual--blog">
+          <!-- 父级维护整页导航状态。BlogHome 负责在同一页内切换海报和归档。 -->
           <BlogHome
             ref="blogPoster"
             :items="archiveCards"
             :active="page === 2 || blogLeaving"
             :busy="transitioning"
             :start-in-archive="blogArchiveAtEntry"
+            :demo="blogDemo"
             :reduced="reducedMotion"
+            :post-id="blogPostId"
+            :category-id="blogCategoryId"
+            :list-page="blogListPage"
             @navigate="navigateCategory"
             @back="returnToCategories"
             @location="onBlogLocation"
+            @post="onBlogPost"
+            @list="onBlogList"
+            @post-title="blogPostTitle = $event"
           />
         </div>
       </section>
@@ -113,13 +121,13 @@
         ref="backend"
         class="slide slide--backend"
         tabindex="-1"
-        aria-labelledby="backend-login-heading"
+        aria-label="后台管理"
         :inert="page !== 3 || transitioning ? '' : null"
         :aria-hidden="page !== 3 ? 'true' : null"
       >
         <div ref="backendVisual" class="slide__visual">
-          <PageSurface :items="archiveCards" current="backend" :busy="transitioning" :surface="false" light @navigate="navigateCategory" />
-          <BackendLogin :active="page === 3 && !transitioning" @back="returnToCategories" />
+          <PageSurface v-if="!adminSignedIn" :items="archiveCards" current="backend" :busy="transitioning" :surface="false" light @navigate="navigateCategory" />
+          <BackendLogin :active="page === 3 && !transitioning" @back="returnToCategories" @session="adminSignedIn = $event" />
         </div>
       </section>
 
@@ -160,11 +168,13 @@
 </template>
 
 <script>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createSequence, normalizeWheel } from './intro/sequence.mjs'
 import { createImageCache } from './intro/image-cache.mjs'
 import { createWheelGesture } from './paging/gesture.mjs'
 import { createSlidePager } from './paging/slide-pager.mjs'
+import { recordSiteVisit } from './admin/visits.mjs'
+import { buildBlogListRoute, buildBlogPostRoute, formatDocumentTitle, parseBlogRoute } from './blog/route.mjs'
 import MessageBoard from './components/MessageBoard.vue'
 import IntroAction from './components/IntroAction.vue'
 import IntroScrollHint from './components/IntroScrollHint.vue'
@@ -205,16 +215,24 @@ export default {
     const blog = ref(null)
     const blogVisual = ref(null)
     const blogPoster = ref(null)
+    const blogDemo = new URLSearchParams(window.location.search).get('blog') === 'demo'
     const backend = ref(null)
     const backendVisual = ref(null)
+    const adminSignedIn = ref(false)
     const works = ref(null)
     const worksVisual = ref(null)
     const me = ref(null)
     const meVisual = ref(null)
     const mask = ref(null)
     const page = ref(0)
+    // 记录进入 Blog 时是否直达归档，以及整页过渡期间是否需要继续保留 Blog 画面。
     const blogArchiveAtEntry = ref(false)
     const blogLeaving = ref(false)
+    const blogPostId = ref(null)
+    const blogCategoryId = ref(null)
+    const blogListPage = ref(1)
+    const blogPostTitle = ref('')
+    let lastBlogListRoute = 'blog-content'
     const activeCategory = ref('home')
     const inkComponents = new Map()
     const transitioning = ref(false)
@@ -234,15 +252,21 @@ export default {
     let initialFocusFrame = 0
     let touch = null
     let previousRestoration
+    let siteRoute
     const pointerCards = new Set()
     const keyboardCards = new Set()
-    const touchCards = new Set()
+    // 正在播放“点击扩散 → 收尾动效 → 进入模块”的卡片，期间忽略其他点击。
+    const enteringCard = ref(null)
 
     function syncInk(id, event) {
-      inkComponents.get(id)?.setActive(
-        pointerCards.has(id) || keyboardCards.has(id) || touchCards.has(id),
-        event
-      )
+      const ink = inkComponents.get(id)
+      if (!ink) return
+      ink.setTracing(pointerCards.has(id), event)
+      ink.setFilled(keyboardCards.has(id))
+    }
+
+    function resetInks() {
+      for (const ink of inkComponents.values()) ink.reset()
     }
 
     function setInkRef(id, instance) {
@@ -258,21 +282,33 @@ export default {
       syncInk(id, event)
     }
 
+    function onCardPointerMove(id, event) {
+      if (event.pointerType === 'touch') return
+      if (!pointerCards.has(id)) {
+        pointerCards.add(id)
+        syncInk(id, event)
+        return
+      }
+      inkComponents.get(id)?.movePointer(event)
+    }
+
     function onCardPointerLeave(id, event) {
+      if (event.pointerType === 'touch') return
       pointerCards.delete(id)
       syncInk(id, event)
     }
 
-    function onCardPointerDown(id, event) {
-      if (event.pointerType !== 'touch') return
-      for (const otherId of touchCards) {
-        if (otherId === id) continue
-        touchCards.delete(otherId)
-        syncInk(otherId)
+    async function onCardClick(id, event) {
+      if (enteringCard.value || transitioning.value || pager?.index !== 1) return
+      enteringCard.value = id
+      try {
+        await inkComponents.get(id)?.burst(event)
+        if (!disposed) await navigateCategory(id)
+      } finally {
+        enteringCard.value = null
+        // 未能离开分类页时（例如导航被拦截）恢复卡片，避免停留在满色状态。
+        if (!disposed && pager?.index === 1) inkComponents.get(id)?.reset()
       }
-      if (touchCards.has(id)) touchCards.delete(id)
-      else touchCards.add(id)
-      syncInk(id, event)
     }
 
     function onCardFocus(id, event) {
@@ -284,7 +320,6 @@ export default {
 
     function onCardBlur(id) {
       keyboardCards.delete(id)
-      touchCards.delete(id)
       syncInk(id)
     }
 
@@ -389,8 +424,29 @@ export default {
     }
 
     function routeIndex(route) {
-      const sectionId = route === 'blog-content' ? 'blog' : route
+      // 海报、归档及文章/分类/分页子路由使用不同 URL 标记，但定位到同一个整页 section。
+      const blogRoute = parseBlogRoute(route)
+      const sectionId = blogRoute ? blogRoute.section : route
       return sections.findIndex(section => section.id === sectionId)
+    }
+
+    function applyBlogRoute(route) {
+      const parsed = parseBlogRoute(route)
+      if (!parsed || !parsed.archive) {
+        blogPostId.value = null
+        blogPostTitle.value = ''
+        return parsed
+      }
+      if (parsed.postId) {
+        blogPostId.value = parsed.postId
+      } else {
+        blogPostId.value = null
+        blogPostTitle.value = ''
+        blogCategoryId.value = parsed.categoryId
+        blogListPage.value = parsed.page
+        lastBlogListRoute = buildBlogListRoute({ categoryId: parsed.categoryId, page: parsed.page })
+      }
+      return parsed
     }
 
     function readLocation() {
@@ -405,6 +461,12 @@ export default {
       }
     }
 
+    function trackRoute(route) {
+      if (route === siteRoute) return
+      siteRoute = route
+      if (!blogDemo) recordSiteVisit(route === 'backend-login' ? null : route)
+    }
+
     async function navigateTo(route, { fromHistory = false, directional = false, whiteMask = false } = {}) {
       if (!pager || disposed) return
       if (pager.busy) {
@@ -413,16 +475,20 @@ export default {
       }
       const index = routeIndex(route)
       if (index < 0) return
+      const blogRoute = applyBlogRoute(route)
       if (fromHistory) pager.align()
       else pushLocation(route)
+      trackRoute(blogRoute ? blogRoute.trackPage : route)
 
       if (index === pager.index) {
-        if (route === 'blog-content') blogPoster.value?.openArchive()
+        // 已在 Blog 整页时直接调用子组件的内部切换，跳过整页分页。
+        if (blogRoute?.archive) blogPoster.value?.openArchive()
         if (route === 'blog') blogPoster.value?.backToPoster()
         return
       }
 
-      blogArchiveAtEntry.value = route === 'blog-content'
+      // 跨整页进入 Blog 时先把目的地交给子组件，入场完成后可直达归档。
+      blogArchiveAtEntry.value = Boolean(blogRoute?.archive)
       touch = null
       gesture.block(performance.now())
       try {
@@ -439,8 +505,34 @@ export default {
       void navigateTo(readLocation(), { fromHistory: true })
     }
 
+    // 只在 Blog 页稳定时接收内部切换的终点位置，并同步浏览器历史。
     function onBlogLocation(route) {
-      if (pager?.index === 2 && !pager.busy) pushLocation(route)
+      if (pager?.index !== 2 || pager.busy) return
+      // 归档动画走到终点会报告 'blog-content'；当前已在归档子路由时不覆盖。
+      if (route === 'blog-content' && parseBlogRoute(readLocation())?.archive) return
+      if (route === 'blog') {
+        blogPostId.value = null
+        blogPostTitle.value = ''
+      }
+      pushLocation(route === 'blog-content' ? lastBlogListRoute : route)
+      trackRoute(route)
+    }
+
+    function onBlogPost(id) {
+      blogPostId.value = id || null
+      if (!id) blogPostTitle.value = ''
+      pushLocation(id ? buildBlogPostRoute(id) : lastBlogListRoute)
+      if (!id) trackRoute('blog-content')
+    }
+
+    function onBlogList({ categoryId = null, page = 1 } = {}) {
+      blogPostId.value = null
+      blogPostTitle.value = ''
+      blogCategoryId.value = categoryId
+      blogListPage.value = page
+      lastBlogListRoute = buildBlogListRoute({ categoryId, page })
+      pushLocation(lastBlogListRoute)
+      trackRoute('blog-content')
     }
 
     function navigateCategory(id) {
@@ -522,10 +614,11 @@ export default {
     }
 
     function focusTarget(index) {
+      // 直达归档时把键盘焦点交给归档区域，其他页面按各自的默认目标聚焦。
       if (index === 2 && blogArchiveAtEntry.value) {
         return blog.value.querySelector('#blog-content')
       }
-      if (index === 3) return backend.value.querySelector('#backend-username')
+      if (index === 3) return backend.value.querySelector('#backend-username') ?? backend.value
       return sections[index]
     }
 
@@ -533,12 +626,14 @@ export default {
       page.value = index
       const category = ARCHIVE_CARDS.find(card => card.targetPage === index)
       if (category) activeCategory.value = category.id
-      if (index !== 1) {
-        pointerCards.clear()
-        keyboardCards.clear()
-        touchCards.clear()
-        for (const card of ARCHIVE_CARDS) syncInk(card.id)
+      if (index === 1) {
+        // 回到分类页时清空上次进入模块留下的满色状态。
+        resetInks()
+        return
       }
+      pointerCards.clear()
+      keyboardCards.clear()
+      for (const card of ARCHIVE_CARDS) syncInk(card.id)
     }
 
     onMounted(() => {
@@ -555,8 +650,11 @@ export default {
       })
       sections = [intro.value, bodyOne.value, blog.value, backend.value, works.value, me.value]
       const initialRoute = readLocation()
+      const initialBlog = applyBlogRoute(initialRoute)
+      trackRoute(initialBlog ? initialBlog.trackPage : initialRoute)
       const initialIndex = routeIndex(initialRoute)
-      blogArchiveAtEntry.value = initialRoute === 'blog-content'
+      // 刷新或通过链接直接进入归档（含文章、分类、分页）时，从当前 URL 恢复入口位置。
+      blogArchiveAtEntry.value = Boolean(initialBlog?.archive)
       pager = createSlidePager({
         sections,
         visuals: [introVisual.value, bodyOneVisual.value, blogVisual.value, backendVisual.value, worksVisual.value, meVisual.value],
@@ -573,6 +671,7 @@ export default {
         },
         onIndex: setPage,
         onBusy: value => {
+          // 切出 Blog 的整页动画还在播放时，让旧画面保持活动，等过渡完成再清理。
           blogLeaving.value = value && page.value === 2
           transitioning.value = value
         }
@@ -602,8 +701,13 @@ export default {
       motionPreference.addEventListener('change', onMotionChange)
     })
 
+    watch([page, blogPostTitle], ([currentPage, postTitle]) => {
+      document.title = formatDocumentTitle({ pageIndex: currentPage, postTitle })
+    }, { immediate: true })
+
     onBeforeUnmount(() => {
       disposed = true
+      document.title = 'SukinaKoto'
       window.removeEventListener('wheel', onWheel)
       window.removeEventListener('keydown', onKeydown)
       window.removeEventListener('resize', onResize)
@@ -628,12 +732,13 @@ export default {
     return {
       intro, introVisual, stage, title,
       bodyOne, bodyOneVisual,
-      blog, blogVisual, blogPoster, blogArchiveAtEntry, blogLeaving, onBlogLocation,
-      backend, backendVisual,
+      blog, blogVisual, blogPoster, blogDemo, blogArchiveAtEntry, blogLeaving,
+      blogPostId, blogCategoryId, blogListPage, blogPostTitle, onBlogLocation, onBlogPost, onBlogList,
+      backend, backendVisual, adminSignedIn,
       works, worksVisual, me, meVisual,
       mask, page, transitioning, reducedMotion, failed, introStarted, retry, skipIntro, navigateCategory, returnToCategories,
-      archiveCards: ARCHIVE_CARDS, activeCategory, setInkRef,
-      onCardPointerEnter, onCardPointerLeave, onCardPointerDown, onCardFocus, onCardBlur
+      archiveCards: ARCHIVE_CARDS, activeCategory, enteringCard, setInkRef,
+      onCardPointerEnter, onCardPointerMove, onCardPointerLeave, onCardClick, onCardFocus, onCardBlur
     }
   }
 }
@@ -763,6 +868,20 @@ body::-webkit-scrollbar { display: none; }
   outline-offset: 4px;
 }
 .archive__card--home { grid-column: 1 / span 3; grid-row: 1 / span 2; overflow: hidden; }
+.archive__card--entering {
+  z-index: 3;
+  border-color: #bd2944;
+  animation: archive-card-enter 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.archive__card--entering .archive__card-arrow { transform: translate(6px, -6px); }
+.archive__card--entering .archive__card-name,
+.archive__card--entering .archive__card-number { color: #bd2944; }
+
+@keyframes archive-card-enter {
+  0% { transform: scale(1); }
+  18% { transform: scale(0.985); }
+  100% { transform: scale(1.012); }
+}
 .archive__card--blog { grid-column: 4 / span 4; grid-row: 1; }
 .archive__card--works { grid-column: 8 / span 5; grid-row: 1; }
 .archive__card--me { grid-column: 4 / span 5; grid-row: 2; }
@@ -840,6 +959,7 @@ body::-webkit-scrollbar { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .archive__card, .archive__card-arrow { transition: none; }
+  .archive__card--entering { animation: none; }
 }
 
 .intro__stage {

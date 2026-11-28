@@ -23,7 +23,7 @@ function validateMessage(message) {
 }
 
 export function createMessageApi({
-  baseUrl = process.env.VUE_APP_MESSAGE_API_BASE_URL || '',
+  baseUrl = process.env.VUE_APP_MESSAGE_API_BASE_URL ?? '/api',
   fetcher = (...args) => fetch(...args)
 } = {}) {
   const preview = !baseUrl.trim()
@@ -65,7 +65,7 @@ export function createMessageApi({
       if (preview) return [...demoMessages]
       const data = await request('GET', null, signal)
       if (!Array.isArray(data?.messages)) throw new Error('留言接口返回格式不正确')
-      return [...new Map(data.messages.map(validateMessage).map(message => [message.id, message])).values()]
+      return data.messages.map(validateMessage)
     },
     async submit(content, { signal } = {}) {
       const trimmed = content.trim()

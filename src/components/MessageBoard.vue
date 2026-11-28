@@ -49,8 +49,8 @@
           @click="pinned = true"
         >
           <header class="message-dialog__header">
-            <h2 id="message-dialog-title">留句话吧</h2>
-            <span v-if="api.preview" class="message-dialog__preview" role="img" aria-label="预览模式" title="后端尚未接入，留言只在当前页面预览，刷新后清除。">ⓘ</span>
+            <h2 id="message-dialog-title">写留言</h2>
+            <span v-if="api.preview" class="message-dialog__preview" role="img" aria-label="预览模式，刷新后清除留言" title="预览留言刷新后清除">ⓘ</span>
           </header>
           <form @submit.prevent="submit">
             <label class="sr-only" for="message-content">留言内容</label>
@@ -63,7 +63,6 @@
               :disabled="sending"
               :aria-invalid="sendError ? 'true' : null"
               :aria-describedby="sendError ? 'message-error' : null"
-              placeholder="留一笔来过的痕迹"
               @input="sendError = ''; status = ''"
             >
             <button type="submit" class="message-dialog__send" :disabled="sending || !draft.trim()" :aria-label="sending ? '发送中' : '发送留言'" title="发送留言">
@@ -95,8 +94,16 @@
 <script>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createMessageApi, MESSAGE_MAX_LENGTH } from '../messages/api.mjs'
-import { createMessagePicker } from '../messages/shuffle.mjs'
+import { computeActiveTarget, createMessagePicker, cryptoRandom, pickFreeLane } from '../messages/shuffle.mjs'
 import IntroAction from './IntroAction.vue'
+
+const LANE_COUNT = 5
+const MIN_FLIGHT_SECONDS = 18
+const FLIGHT_SPAN_SECONDS = 6
+const MAX_ENTRY_DELAY_SECONDS = 1.6
+const INITIAL_SPREAD_RATIO = 0.82
+const INITIAL_SLOT_PADDING = 0.12
+const INITIAL_SLOT_JITTER = 0.76
 
 export default {
   name: 'MessageBoard',
@@ -106,7 +113,7 @@ export default {
     const api = createMessageApi()
     const picker = createMessagePicker()
     const messages = ref([])
-    const lanes = ref(Array(5).fill(null))
+    const lanes = ref(Array(LANE_COUNT).fill(null))
     const hovered = ref(false)
     const pinned = ref(false)
     const focused = ref(false)
@@ -125,17 +132,42 @@ export default {
     let disposed = false
     let serial = 0
 
-    function flight(message, index, initial = false, isNew = false) {
-      return {
-        ...message, isNew, key: ++serial,
-        duration: 18 + index * 1.7,
-        delay: initial ? -(index * 4.2 + 2) : 0
+    function flight(message, { initial = false, isNew = false, slot = 0, count = 1 } = {}) {
+      const duration = Number((MIN_FLIGHT_SECONDS + cryptoRandom() * FLIGHT_SPAN_SECONDS).toFixed(2))
+      let delay = 0
+      if (initial) {
+        const progress = ((slot + INITIAL_SLOT_PADDING + cryptoRandom() * INITIAL_SLOT_JITTER) / count) * INITIAL_SPREAD_RATIO
+        delay = Number((-(progress * duration)).toFixed(2))
+      } else if (!isNew) {
+        delay = Number((cryptoRandom() * MAX_ENTRY_DELAY_SECONDS).toFixed(2))
+      }
+      return { ...message, isNew, key: ++serial, duration, delay }
+    }
+
+    function refillLanes(initial = false) {
+      const total = messages.value.length
+      if (!total) return
+      const target = computeActiveTarget(total, lanes.value.length)
+      let activeCount = lanes.value.filter(Boolean).length
+      const pending = []
+      while (activeCount < target) {
+        const laneIndex = pickFreeLane(lanes.value)
+        if (laneIndex < 0) break
+        const message = picker(messages.value, lanes.value)
+        if (!message) break
+        lanes.value[laneIndex] = { id: message.id, content: message.content }
+        pending.push({ laneIndex, message })
+        activeCount++
+      }
+      for (let slot = 0; slot < pending.length; slot++) {
+        const { laneIndex, message } = pending[slot]
+        lanes.value[laneIndex] = flight(message, { initial, slot, count: pending.length })
       }
     }
 
     function advance(index) {
-      const message = picker(messages.value)
-      lanes.value[index] = message ? flight(message, index) : null
+      lanes.value[index] = null
+      refillLanes(false)
     }
 
     async function load() {
@@ -145,13 +177,9 @@ export default {
       try {
         const result = await api.list({ signal: controller.signal })
         if (disposed) return
+        const initial = lanes.value.every(lane => !lane)
         messages.value = [...new Map([...result, ...messages.value].map(message => [message.id, message])).values()]
-        lanes.value.forEach((lane, index) => {
-          if (!lane) {
-            const message = picker(messages.value)
-            if (message) lanes.value[index] = flight(message, index, true)
-          }
-        })
+        refillLanes(initial)
       } catch (error) {
         if (!disposed) loadError.value = error.message
       } finally {
@@ -169,10 +197,13 @@ export default {
         const message = await api.submit(draft.value, { signal: controller.signal })
         if (disposed) return
         messages.value = [...messages.value.filter(item => item.id !== message.id), message]
-        // 新留言从右边完整进入，其余轨道继续播放。
-        lanes.value[0] = flight(message, 0, false, true)
+        picker.mark(message.id, messages.value)
+        // 新留言随机选择空闲轨道从右侧完整进入，其余轨道继续播放。
+        let laneIndex = pickFreeLane(lanes.value)
+        if (laneIndex < 0) laneIndex = Math.floor(cryptoRandom() * lanes.value.length)
+        lanes.value[laneIndex] = flight(message, { isNew: true })
         draft.value = ''
-        status.value = api.preview ? '已加入预览，尚未保存到服务器' : '留言已发送'
+        status.value = api.preview ? '已加入预览' : '留言已发送'
       } catch (error) {
         if (!disposed) sendError.value = error.message
       } finally {
