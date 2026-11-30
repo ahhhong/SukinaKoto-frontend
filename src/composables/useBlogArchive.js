@@ -73,7 +73,9 @@ export function useBlogArchive({ props, emit, scrollerRef, detailRef, markdown, 
       if (!controller.signal.aborted) {
         const code = error?.code ?? error?.response?.data?.code
         const isNotFound = error?.response?.status === 404 || code === ERROR_CODE.POST_NOT_FOUND
-        errorMessage.value = isNotFound ? '文章不存在或已下架' : error?.msg || error?.message || '暂时无法加载，请重试'
+        errorMessage.value = isNotFound
+          ? '文章不存在或已下架'
+          : error?.response?.data?.msg || error?.msg || '暂时无法加载，请重试'
       }
       return null
     } finally {
