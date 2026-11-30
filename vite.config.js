@@ -22,11 +22,29 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/markdown-it') || id.includes('node_modules/highlight.js')) {
+          const normalized = id.replaceAll('\\', '/')
+          if (normalized.includes('/node_modules/markdown-it') || normalized.includes('/node_modules/highlight.js')) {
             return 'markdown-vendor'
           }
-          if (id.includes('node_modules/element-plus') || id.includes('node_modules/@element-plus')) {
+          if (
+            normalized.includes('/node_modules/vue/') ||
+            normalized.includes('/node_modules/@vue/') ||
+            normalized.includes('/node_modules/vue-router/') ||
+            normalized.includes('/node_modules/pinia/')
+          ) {
+            return 'vue-vendor'
+          }
+          if (normalized.includes('/node_modules/element-plus/') || normalized.includes('/node_modules/@element-plus/')) {
             return 'element-plus'
+          }
+          if (
+            normalized.includes('/node_modules/lodash-') ||
+            normalized.includes('/node_modules/@popperjs/') ||
+            normalized.includes('/node_modules/dayjs/') ||
+            normalized.includes('/node_modules/axios/') ||
+            normalized.includes('/node_modules/dompurify/')
+          ) {
+            return 'utils-vendor'
           }
           return undefined
         }

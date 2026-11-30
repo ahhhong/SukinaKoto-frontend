@@ -1,6 +1,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus/es/components/message/index'
+import { ElMessageBox } from 'element-plus/es/components/message-box/index'
 import { getAdminPost, listCategories, removePost, saveAttachment, savePost, updatePost } from '@/api/blog'
 import { useAuthMedia } from '@/composables/useAuthMedia'
 import { useBlogMarkdown } from '@/composables/useBlogMarkdown'

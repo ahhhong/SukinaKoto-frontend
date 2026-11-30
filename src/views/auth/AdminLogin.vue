@@ -51,7 +51,7 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from 'element-plus/es/components/message/index'
 import { useUserStore } from '@/store/user'
 import { DEFAULT_ADMIN_REDIRECT, resolveSafeAdminRedirect } from '@/utils/auth'
 
