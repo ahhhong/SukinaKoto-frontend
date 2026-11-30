@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createWheelGesture } from '../src/paging/gesture.mjs'
+import { createWheelGesture } from '../src/utils/wheelGesture.js'
 
 test('small wheel inputs accumulate to exactly one adjacent-page decision', () => {
   const gesture = createWheelGesture()

@@ -1,0 +1,53 @@
+// 公共视觉与语义变量（同步给前台与 Element Plus 后台主题）
+$color-brand: #bd2944;
+$color-brand-dark: #a91e37;
+$color-brand-soft: #f8eaf0;
+
+$color-ink-dark: #1c1c1c;
+$color-ink-light: #f5f5f5;
+$color-ink-muted: #5a5259;
+
+$color-blog-bg: #0c0e20;
+$color-blog-poster-bg: #12172c;
+$color-blog-ink: #f5f1ff;
+$color-blog-muted: #b5bdd7;
+$color-blog-accent: #ffa2b8;
+$color-blog-line: #303650;
+
+$color-admin-bg: #f6f4f5;
+$color-admin-surface: #ffffff;
+$color-admin-line: #e7e1e4;
+
+$font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans SC', sans-serif;
+$font-serif: Georgia, 'Noto Serif SC', 'Songti SC', SimSun, serif;
+$font-mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+$radius-sm: 4px;
+$radius-md: 8px;
+$radius-lg: 12px;
+
+:root {
+  --hong-brand: #{$color-brand};
+  --hong-brand-dark: #{$color-brand-dark};
+  --hong-brand-soft: #{$color-brand-soft};
+  --hong-ink-dark: #{$color-ink-dark};
+  --hong-ink-light: #{$color-ink-light};
+  --hong-ink-muted: #{$color-ink-muted};
+  --hong-admin-bg: #{$color-admin-bg};
+  --hong-admin-surface: #{$color-admin-surface};
+  --hong-admin-line: #{$color-admin-line};
+  --hong-blog-bg: #{$color-blog-bg};
+  --hong-blog-ink: #{$color-blog-ink};
+  --hong-blog-muted: #{$color-blog-muted};
+  --hong-blog-accent: #{$color-blog-accent};
+  --hong-blog-line: #{$color-blog-line};
+
+  // Element Plus 主题色统一到站点主色
+  --el-color-primary: #{$color-brand};
+  --el-color-primary-light-3: #d25b71;
+  --el-color-primary-light-5: #de8a99;
+  --el-color-primary-light-7: #ebb7c0;
+  --el-color-primary-light-8: #f2cfd5;
+  --el-color-primary-light-9: #{$color-brand-soft};
+  --el-color-primary-dark-2: #{$color-brand-dark};
+}

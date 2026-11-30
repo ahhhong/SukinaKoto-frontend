@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createSequence, getFrame, normalizeWheel } from '../src/intro/sequence.mjs'
+import { createSequence, getFrame, normalizeWheel } from '../src/utils/introSequence.js'
 
 function harness(options = {}) {
   let id = 0

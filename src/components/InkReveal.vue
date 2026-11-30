@@ -1,35 +1,31 @@
 ﻿<template>
   <span
-    ref="root"
+    ref="rootRef"
     class="ink-reveal"
     :style="{ '--ink-fit': fit, '--ink-position': `${positionX * 100}% 50%` }"
     aria-hidden="true"
   >
     <img class="ink-reveal__line" :src="lineSrc" alt="" draggable="false" />
-    <canvas ref="canvas" class="ink-reveal__canvas" data-state="hidden" />
+    <canvas ref="canvasRef" class="ink-reveal__canvas" data-state="hidden" />
     <img
-      ref="color"
+      ref="colorRef"
       class="ink-reveal__color"
       data-state="empty"
       :src="colorSrc"
       alt=""
       draggable="false"
       fetchpriority="low"
-      @load="onColorLoad"
+      @load="handleColorLoad"
     />
-    <span ref="sheen" class="ink-reveal__sheen" />
-    <span ref="ripple" class="ink-reveal__ripple" />
+    <span ref="sheenRef" class="ink-reveal__sheen" />
+    <span ref="rippleRef" class="ink-reveal__ripple" />
   </span>
 </template>
 
 <script setup>
-/* global defineProps, defineExpose */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { createInkField, getInkStamp } from '../ink/brush.mjs'
-
-const MAX_DEVICE_PIXEL_RATIO = 2
-const COLOR_BACKDROP = '#000'
-const FINALE_DURATION_MS = 520
+import { createInkField } from '@/utils/inkBrush'
+import { drawInkCanvas, startInkFinale } from '@/utils/inkRenderer'
 
 const props = defineProps({
   lineSrc: { type: String, required: true },
@@ -38,11 +34,11 @@ const props = defineProps({
   positionX: { type: Number, default: 0.5 }
 })
 
-const root = ref(null)
-const canvas = ref(null)
-const color = ref(null)
-const sheen = ref(null)
-const ripple = ref(null)
+const rootRef = ref(null)
+const canvasRef = ref(null)
+const colorRef = ref(null)
+const sheenRef = ref(null)
+const rippleRef = ref(null)
 const field = createInkField()
 
 let width = 0
@@ -58,65 +54,25 @@ let lastTime = 0
 let resizeObserver
 let motionPreference
 
-function syncCanvasSize(surface) {
-  const ratio = Math.min(window.devicePixelRatio || 1, MAX_DEVICE_PIXEL_RATIO)
-  const targetWidth = Math.max(1, Math.round(width * ratio))
-  const targetHeight = Math.max(1, Math.round(height * ratio))
-  if (surface.width !== targetWidth || surface.height !== targetHeight) {
-    surface.width = targetWidth
-    surface.height = targetHeight
-  }
-  return ratio
+function resolvePendingFull() {
+  const resolve = pendingFull
+  pendingFull = null
+  resolve?.()
 }
 
-function drawSpreadingFrame() {
-  const surface = canvas.value
-  const image = color.value
-  const stamp = getInkStamp()
-  if (!surface || !image || !stamp || !width || !height || !image.naturalWidth) return
-
-  const context = surface.getContext('2d')
-  if (!context) return
-  const ratio = syncCanvasSize(surface)
-
-  context.setTransform(1, 0, 0, 1, 0, 0)
-  context.globalCompositeOperation = 'source-over'
-  context.globalAlpha = 1
-  context.clearRect(0, 0, surface.width, surface.height)
-
-  for (const item of field.getRenderList()) {
-    if (item.outerRadius <= 0.5 || item.alpha <= 0.005) continue
-    const cos = Math.cos(item.angle) * ratio
-    const sin = Math.sin(item.angle) * ratio
-    context.setTransform(cos, sin, -sin, cos, item.x * ratio, item.y * ratio)
-    context.globalAlpha = item.alpha
-    context.drawImage(stamp, -item.outerRadius, -item.outerRadius, item.outerRadius * 2, item.outerRadius * 2)
+function cancelFinale() {
+  for (const animation of finale) {
+    animation.cancel()
   }
-
-  context.setTransform(ratio, 0, 0, ratio, 0, 0)
-  context.globalAlpha = 1
-  context.globalCompositeOperation = 'source-in'
-  context.fillStyle = COLOR_BACKDROP
-  context.fillRect(0, 0, width, height)
-
-  const scale = props.fit === 'cover'
-    ? Math.max(width / image.naturalWidth, height / image.naturalHeight)
-    : Math.min(width / image.naturalWidth, height / image.naturalHeight)
-  const drawWidth = image.naturalWidth * scale
-  const drawHeight = image.naturalHeight * scale
-  const drawX = (width - drawWidth) * props.positionX
-  const drawY = (height - drawHeight) * 0.5
-
-  context.globalCompositeOperation = 'source-atop'
-  context.drawImage(image, drawX, drawY, drawWidth, drawHeight)
-  context.globalCompositeOperation = 'source-over'
+  finale = []
 }
 
 function paint() {
-  const layer = color.value
-  const surface = canvas.value
-  if (!layer || !surface) return
-
+  const layer = colorRef.value
+  const surface = canvasRef.value
+  if (!layer || !surface) {
+    return
+  }
   const currentState = field.state
   if (currentState === 'full') {
     layer.dataset.state = 'full'
@@ -129,7 +85,15 @@ function paint() {
     surface.dataset.state = 'hidden'
     return
   }
-  drawSpreadingFrame()
+  drawInkCanvas({
+    surface,
+    image: layer,
+    field,
+    width,
+    height,
+    fit: props.fit,
+    positionX: props.positionX
+  })
   surface.dataset.state = 'visible'
   layer.dataset.state = 'empty'
 }
@@ -138,14 +102,21 @@ function tick(time) {
   frame = 0
   const elapsed = lastTime ? Math.min(64, Math.max(0, time - lastTime)) : 0
   lastTime = time
-  if (elapsed > 0) field.step(elapsed)
+  if (elapsed > 0) {
+    field.step(elapsed)
+  }
   paint()
-  if (field.animating) frame = requestAnimationFrame(tick)
-  else lastTime = 0
+  if (field.animating) {
+    frame = requestAnimationFrame(tick)
+  } else {
+    lastTime = 0
+  }
 }
 
 function schedule() {
-  if (!ready || !motionPreference) return
+  if (!ready || !motionPreference) {
+    return
+  }
   if (motionPreference.matches) {
     cancelAnimationFrame(frame)
     frame = 0
@@ -162,9 +133,13 @@ function schedule() {
 }
 
 function readPoint(event) {
-  if (!Number.isFinite(event?.clientX) || !Number.isFinite(event?.clientY)) return null
-  const bounds = root.value?.getBoundingClientRect()
-  if (!bounds?.width || !bounds.height) return null
+  if (!Number.isFinite(event?.clientX) || !Number.isFinite(event?.clientY)) {
+    return null
+  }
+  const bounds = rootRef.value?.getBoundingClientRect()
+  if (!bounds?.width || !bounds.height) {
+    return null
+  }
   width = bounds.width
   height = bounds.height
   field.resize(width, height)
@@ -181,66 +156,30 @@ function setTracing(nextTracing, event) {
 }
 
 function setFilled(nextFilled) {
-  // 点击扩散进行中不受键盘焦点变化影响，直到 reset。
-  if (bursting) return
+  if (bursting) {
+    return
+  }
   desiredFilled = Boolean(nextFilled)
   field.setFilled(desiredFilled)
   schedule()
 }
 
 function movePointer(event) {
-  if (!tracing) return
+  if (!tracing) {
+    return
+  }
   const point = readPoint(event)
-  if (!point) return
+  if (!point) {
+    return
+  }
   field.movePointer(point)
   schedule()
 }
 
-function resolvePendingFull() {
-  const resolve = pendingFull
-  pendingFull = null
-  resolve?.()
-}
-
-function cancelFinale() {
-  for (const animation of finale) animation.cancel()
-  finale = []
-}
-
-function playFinale() {
-  const layer = color.value
-  const ring = ripple.value
-  const light = sheen.value
-  if (!layer || !ring || !light || typeof layer.animate !== 'function') return Promise.resolve()
-  const { x, y } = field.origin
-  const diameter = 2 * Math.hypot(Math.max(x, width - x), Math.max(y, height - y))
-  ring.style.left = `${x}px`
-  ring.style.top = `${y}px`
-  ring.style.width = ring.style.height = `${diameter}px`
-  const timing = { duration: FINALE_DURATION_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
-  cancelFinale()
-  finale = [
-    layer.animate([
-      { transform: 'scale(1)', filter: 'brightness(1) saturate(1)' },
-      { transform: 'scale(1.07)', filter: 'brightness(1.2) saturate(1.3)', offset: 0.4 },
-      { transform: 'scale(1.04)', filter: 'brightness(1.05) saturate(1.12)' }
-    ], timing),
-    ring.animate([
-      { transform: 'translate(-50%, -50%) scale(0.05)', opacity: 0.95 },
-      { transform: 'translate(-50%, -50%) scale(1)', opacity: 0 }
-    ], timing),
-    light.animate([
-      { transform: 'translateX(-120%) skewX(-18deg)', opacity: 0 },
-      { opacity: 0.9, offset: 0.35 },
-      { transform: 'translateX(120%) skewX(-18deg)', opacity: 0 }
-    ], timing)
-  ]
-  return Promise.all(finale.map(animation => animation.finished)).catch(() => {})
-}
-
-// 从点击处（键盘触发时为当前起点）把墨色扩散满整张卡片，再播放收尾动效。
 async function burst(event) {
-  if (bursting) return
+  if (bursting) {
+    return
+  }
   bursting = true
   desiredFilled = true
   const point = event?.detail ? readPoint(event) : null
@@ -250,11 +189,22 @@ async function burst(event) {
     paint()
     return
   }
-  await new Promise(resolve => {
+  await new Promise((resolve) => {
     pendingFull = resolve
     schedule()
   })
-  if (bursting) await playFinale()
+  if (bursting) {
+    cancelFinale()
+    finale = startInkFinale({
+      layer: colorRef.value,
+      ring: rippleRef.value,
+      light: sheenRef.value,
+      origin: field.origin,
+      width,
+      height
+    })
+    await Promise.all(finale.map((animation) => animation.finished)).catch(() => {})
+  }
 }
 
 function reset() {
@@ -270,8 +220,10 @@ function reset() {
   paint()
 }
 
-function onColorLoad() {
-  if (!color.value?.naturalWidth) return
+function handleColorLoad() {
+  if (!colorRef.value?.naturalWidth) {
+    return
+  }
   ready = true
   schedule()
 }
@@ -279,7 +231,7 @@ function onColorLoad() {
 onMounted(() => {
   motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
   motionPreference.addEventListener('change', schedule)
-  const bounds = root.value.getBoundingClientRect()
+  const bounds = rootRef.value.getBoundingClientRect()
   width = bounds.width
   height = bounds.height
   field.resize(width, height)
@@ -287,10 +239,14 @@ onMounted(() => {
     width = entry.contentRect.width
     height = entry.contentRect.height
     field.resize(width, height)
-    if (ready && field.state === 'spreading') paint()
+    if (ready && field.state === 'spreading') {
+      paint()
+    }
   })
-  resizeObserver.observe(root.value)
-  if (color.value.complete && color.value.naturalWidth) onColorLoad()
+  resizeObserver.observe(rootRef.value)
+  if (colorRef.value.complete && colorRef.value.naturalWidth) {
+    handleColorLoad()
+  }
 })
 
 onBeforeUnmount(() => {
@@ -304,7 +260,7 @@ onBeforeUnmount(() => {
 defineExpose({ setTracing, setFilled, movePointer, burst, reset })
 </script>
 
-<style scoped>
+<style lang="scss" scoped>
 .ink-reveal,
 .ink-reveal img,
 .ink-reveal__canvas {
@@ -318,22 +274,26 @@ defineExpose({ setTracing, setFilled, movePointer, burst, reset })
   display: block;
   overflow: hidden;
   pointer-events: none;
+
+  img {
+    object-fit: var(--ink-fit);
+    object-position: var(--ink-position);
+    user-select: none;
+  }
 }
 
-.ink-reveal img {
-  object-fit: var(--ink-fit);
-  object-position: var(--ink-position);
-  user-select: none;
+.ink-reveal__line {
+  background: #fff;
 }
-
-.ink-reveal__line { background: #fff; }
 
 .ink-reveal__canvas,
 .ink-reveal__color {
   visibility: hidden;
 }
 
-.ink-reveal__color { background: #000; }
+.ink-reveal__color {
+  background: #000;
+}
 
 .ink-reveal__canvas[data-state='visible'],
 .ink-reveal__color[data-state='full'] {

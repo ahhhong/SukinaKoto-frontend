@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createSlidePager } from '../src/paging/slide-pager.mjs'
+import { createSlidePager } from '../src/utils/slidePager.js'
 
 function createFixture(t) {
   let viewportHeight = 900

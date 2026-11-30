@@ -1,10 +1,10 @@
 .DS_Store
-node_modules
-/dist
-/tmp
+node_modules/
+dist/
+tmp/
 
-
-# local env files
+# Local env files & credentials
+.env
 .env.local
 .env.*.local
 
@@ -15,8 +15,8 @@ yarn-error.log*
 pnpm-debug.log*
 
 # Editor directories and files
-.idea
-.vscode
+.idea/
+.vscode/
 *.suo
 *.ntvs*
 *.njsproj

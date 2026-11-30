@@ -10,13 +10,9 @@
   </div>
 </template>
 
-<script>
-export default {
-  name: 'UnderConstruction'
-}
-</script>
+<script setup></script>
 
-<style scoped>
+<style lang="scss" scoped>
 .under-construction {
   position: absolute;
   inset: 0;
@@ -26,10 +22,18 @@ export default {
   justify-items: center;
   gap: 20px;
   padding: 64px 24px;
-  color: #1c1c1c;
+  color: var(--hong-ink-dark);
   text-align: center;
+
+  h2 {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 600;
+  }
 }
 
-.under-construction__icon { width: 72px; height: 72px; }
-.under-construction h2 { margin: 0; font-size: 1.4rem; font-weight: 600; }
+.under-construction__icon {
+  width: 72px;
+  height: 72px;
+}
 </style>

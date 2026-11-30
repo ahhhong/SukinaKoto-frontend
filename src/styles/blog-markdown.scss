@@ -1,0 +1,180 @@
+// 博客详情 Markdown 正文暗色粉紫排版与代码高亮主题
+.blog__markdown {
+  line-height: 1.8;
+
+  h2,
+  h3,
+  h4 {
+    font-family: Georgia, 'Noto Serif SC', 'Songti SC', SimSun, serif;
+    line-height: 1.35;
+    scroll-margin-top: 16px;
+  }
+
+  h2 {
+    margin: 2.2em 0 0.8em;
+    font-size: 1.5rem;
+    padding-bottom: 0.3em;
+    border-bottom: 1px solid var(--hong-blog-line);
+  }
+
+  h3 {
+    margin: 1.8em 0 0.6em;
+    font-size: 1.25rem;
+  }
+
+  h4 {
+    margin: 1.5em 0 0.5em;
+    font-size: 1.05rem;
+    color: #ccd5f5;
+  }
+
+  p,
+  ul,
+  ol {
+    margin: 0 0 1.1em;
+  }
+
+  li + li {
+    margin-top: 0.3em;
+  }
+
+  :not(pre) > code {
+    padding: 0.15em 0.4em;
+    border-radius: 4px;
+    background: #22273f;
+    color: #ffd3dd;
+    font-size: 0.9em;
+  }
+
+  pre {
+    position: relative;
+    overflow-x: auto;
+    margin: 1.3em 0;
+    padding: 16px;
+    border: 1px solid var(--hong-blog-line);
+    border-radius: 4px;
+    background: #161a2f;
+
+    code {
+      font: 0.875rem/1.65 ui-monospace, 'Cascadia Code', Consolas, monospace;
+      color: #e9ecff;
+    }
+
+    &:hover .blog__copy,
+    &:focus-within .blog__copy {
+      opacity: 1;
+    }
+  }
+
+  .blog__copy {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 3px 9px;
+    border: 1px solid var(--hong-blog-line);
+    border-radius: 3px;
+    background: rgb(18 23 44 / 92%);
+    color: var(--hong-blog-muted);
+    font: 500 0.75rem/1.4 system-ui, sans-serif;
+    opacity: 0;
+    cursor: pointer;
+    transition: opacity 160ms ease, color 160ms ease, border-color 160ms ease;
+
+    &:hover {
+      border-color: var(--hong-blog-accent);
+      color: var(--hong-blog-accent);
+    }
+
+    &:focus-visible {
+      opacity: 1;
+      outline: 2px solid var(--hong-blog-accent);
+      outline-offset: -2px;
+    }
+  }
+
+  .hljs-keyword,
+  .hljs-selector-tag,
+  .hljs-literal,
+  .hljs-type {
+    color: #ffa2b8;
+  }
+
+  .hljs-string,
+  .hljs-regexp,
+  .hljs-addition {
+    color: #ffd9a8;
+  }
+
+  .hljs-title,
+  .hljs-function,
+  .hljs-attr,
+  .hljs-attribute,
+  .hljs-property {
+    color: #b9c9ff;
+  }
+
+  .hljs-number,
+  .hljs-built_in,
+  .hljs-variable,
+  .hljs-selector-class {
+    color: #e2b8ff;
+  }
+
+  .hljs-comment,
+  .hljs-quote,
+  .hljs-meta {
+    color: #7e88ac;
+    font-style: italic;
+  }
+
+  blockquote {
+    margin: 1.4em 0;
+    padding: 0.2em 0 0.2em 1em;
+    border-left: 3px solid var(--hong-blog-accent);
+    color: var(--hong-blog-muted);
+  }
+
+  hr {
+    margin: 2.4em auto;
+    width: 40%;
+    border: 0;
+    border-top: 1px solid var(--hong-blog-line);
+  }
+
+  img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 1.4em auto;
+    border-radius: 4px;
+    cursor: zoom-in;
+  }
+
+  a {
+    color: var(--hong-blog-accent);
+    text-underline-offset: 0.2em;
+
+    img {
+      cursor: pointer;
+    }
+  }
+
+  table {
+    display: block;
+    overflow-x: auto;
+    margin: 1.2em 0;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: 6px 12px;
+    border: 1px solid var(--hong-blog-line);
+  }
+}
+
+@media (hover: none) {
+  .blog__markdown .blog__copy {
+    opacity: 1;
+  }
+}
