@@ -1,13 +1,13 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { getPublicPost, listCategories, pagePublicPosts } from '@/api/blog'
 import { ANALYTICS_PAGE } from '@/constants/analytics'
-import { PUBLIC_BLOG_PAGE_SIZE } from '@/constants/blog'
+import { MAX_PAGE_SIZE } from '@/constants/blog'
 import { ERROR_CODE } from '@/constants/code'
 import { getDemoPost, listDemoCategories, pageDemoPosts } from '@/utils/blogDemo'
 import { recordSiteVisit } from '@/utils/visitTracker'
 
 /**
- * 公开博客归档列表与详情的数据加载、取消控制及滚动恢复逻辑。
+ * 公开博客归档线性列表与详情的数据加载、预加载、按需追加及焦点恢复逻辑。
  */
 export function useBlogArchive({ props, emit, scrollerRef, detailRef, markdown, reading }) {
   const categories = ref([])
@@ -16,9 +16,12 @@ export function useBlogArchive({ props, emit, scrollerRef, detailRef, markdown, 
   const pageNum = ref(1)
   const post = ref(null)
   const selectedId = ref(null)
+  const focusedPostId = ref(null)
   const isLoading = ref(false)
+  const isLoadingMore = ref(false)
   const errorMessage = ref('')
 
+  const hasMore = computed(() => postList.value.length < total.value)
   const renderedHtml = computed(() => (post.value ? markdown.renderSafeMarkdown(post.value.contentMarkdown) : ''))
   const adjacentPosts = computed(() => ({
     prev: post.value?.prev ?? null,
@@ -26,16 +29,15 @@ export function useBlogArchive({ props, emit, scrollerRef, detailRef, markdown, 
   }))
 
   let pendingController = null
+  let moreController = null
   let categoryController = null
   let categoriesLoaded = false
   let loadedListKey = ''
-  let requestedPage = 1
   let requestedCategoryId = null
-  let listScrollTop = 0
   let returnFocusPostId = null
-  let shouldFocusFirstPost = false
 
-  const listKeyOf = (page, catId) => `${catId ?? ''}:${page}`
+  const listKeyOf = (catId) => `${catId ?? ''}`
+  const isBlogAlive = () => Boolean(props.active || props.preload)
 
   async function ensureCategories() {
     if (categoriesLoaded || categoryController) {
@@ -47,7 +49,7 @@ export function useBlogArchive({ props, emit, scrollerRef, detailRef, markdown, 
       const list = props.demo
         ? listDemoCategories()
         : (await listCategories({ signal: controller.signal, silent: true })) ?? []
-      if (!controller.signal.aborted && props.active) {
+      if (!controller.signal.aborted && isBlogAlive()) {
         categories.value = list
         categoriesLoaded = true
       }
@@ -62,6 +64,9 @@ export function useBlogArchive({ props, emit, scrollerRef, detailRef, markdown, 
 
   async function executeRequest(action) {
     pendingController?.abort()
+    moreController?.abort()
+    moreController = null
+    isLoadingMore.value = false
     const controller = new AbortController()
     pendingController = controller
     isLoading.value = true
@@ -86,37 +91,68 @@ export function useBlogArchive({ props, emit, scrollerRef, detailRef, markdown, 
     }
   }
 
-  async function loadPostList(targetPage = 1, targetCategoryId = props.categoryId) {
-    requestedPage = targetPage
+  async function loadPostList(targetCategoryId = props.categoryId) {
     requestedCategoryId = targetCategoryId
-    const focusFirst = shouldFocusFirstPost
-    shouldFocusFirstPost = false
 
     const pageData = await executeRequest(async (signal) => {
-      const query = { pageNum: targetPage, pageSize: PUBLIC_BLOG_PAGE_SIZE }
+      const query = { pageNum: 1, pageSize: MAX_PAGE_SIZE }
       if (targetCategoryId) {
         query.categoryId = targetCategoryId
       }
       return props.demo ? pageDemoPosts(query) : pagePublicPosts(query, { signal, silent: true })
     })
 
-    if (pageData && !selectedId.value && props.active) {
+    if (pageData && !selectedId.value && isBlogAlive()) {
       postList.value = pageData.records ?? []
       total.value = Number(pageData.total ?? 0)
-      pageNum.value = targetPage
-      loadedListKey = listKeyOf(targetPage, targetCategoryId)
-      await nextTick()
-      if (scrollerRef.value) {
-        scrollerRef.value.scrollTop = 0
+      pageNum.value = 1
+      loadedListKey = listKeyOf(targetCategoryId)
+      if (!focusedPostId.value || !postList.value.some((item) => item.id === focusedPostId.value)) {
+        focusedPostId.value = postList.value[0]?.id ?? null
       }
-      if (focusFirst) {
-        scrollerRef.value?.querySelector('.blog__post-title button')?.focus({ preventScroll: true })
+    }
+  }
+
+  /** 当总文章数超过单批上限（100 篇）且用户滚近轨道末尾时，按需追加下一批文章。 */
+  async function loadMorePosts() {
+    if (isLoading.value || isLoadingMore.value || !hasMore.value || selectedId.value || !props.active) {
+      return
+    }
+    const nextPage = pageNum.value + 1
+    const targetCategoryId = requestedCategoryId
+    const controller = new AbortController()
+    moreController = controller
+    isLoadingMore.value = true
+    try {
+      const query = { pageNum: nextPage, pageSize: MAX_PAGE_SIZE }
+      if (targetCategoryId) {
+        query.categoryId = targetCategoryId
+      }
+      const pageData = props.demo ? pageDemoPosts(query) : await pagePublicPosts(query, { signal: controller.signal, silent: true })
+      if (controller.signal.aborted || selectedId.value || !isBlogAlive() || loadedListKey !== listKeyOf(targetCategoryId)) {
+        return
+      }
+      const incoming = pageData?.records ?? []
+      const existingIds = new Set(postList.value.map((item) => item.id))
+      const appended = incoming.filter((item) => !existingIds.has(item.id))
+      if (appended.length) {
+        postList.value = [...postList.value, ...appended]
+      }
+      total.value = Number(pageData?.total ?? total.value)
+      pageNum.value = nextPage
+    } catch {
+      // 追加批次失败时保留已展示文章，不打断当前浏览
+    } finally {
+      if (moreController === controller) {
+        isLoadingMore.value = false
+        moreController = null
       }
     }
   }
 
   async function openPostDetail(id) {
     selectedId.value = id
+    focusedPostId.value = id
     post.value = null
     reading.resetReadingState()
 
@@ -149,7 +185,7 @@ export function useBlogArchive({ props, emit, scrollerRef, detailRef, markdown, 
     detailRef.value?.focusTitle()
   }
 
-  async function closePostDetail(targetKey, targetPage, targetCategoryId) {
+  async function closePostDetail(targetKey, targetCategoryId) {
     const focusId = returnFocusPostId || selectedId.value
     returnFocusPostId = null
     pendingController?.abort()
@@ -158,6 +194,9 @@ export function useBlogArchive({ props, emit, scrollerRef, detailRef, markdown, 
     errorMessage.value = ''
     post.value = null
     selectedId.value = null
+    if (focusId) {
+      focusedPostId.value = focusId
+    }
     reading.resetReadingState()
     if (!props.demo) {
       recordSiteVisit(ANALYTICS_PAGE.BLOG_CONTENT)
@@ -165,68 +204,63 @@ export function useBlogArchive({ props, emit, scrollerRef, detailRef, markdown, 
 
     if (loadedListKey === targetKey && postList.value.length) {
       await nextTick()
-      if (scrollerRef.value) {
-        scrollerRef.value.scrollTop = listScrollTop
-      }
       const targetButton = focusId ? scrollerRef.value?.querySelector(`[data-post-id="${CSS.escape(focusId)}"]`) : null
       targetButton?.focus({ preventScroll: true })
       return
     }
-    listScrollTop = 0
-    await loadPostList(targetPage, targetCategoryId)
+    await loadPostList(targetCategoryId)
   }
 
   function resetAll() {
     pendingController?.abort()
     pendingController = null
+    moreController?.abort()
+    moreController = null
     categoryController?.abort()
     categoryController = null
     categoriesLoaded = false
     loadedListKey = ''
     postList.value = []
+    total.value = 0
+    pageNum.value = 1
     isLoading.value = false
+    isLoadingMore.value = false
     errorMessage.value = ''
     selectedId.value = null
+    focusedPostId.value = null
     post.value = null
-    listScrollTop = 0
     returnFocusPostId = null
-    shouldFocusFirstPost = false
     reading.resetReadingState()
   }
 
   function handleRequestPost(id) {
-    listScrollTop = scrollerRef.value?.scrollTop ?? 0
     returnFocusPostId = id
+    focusedPostId.value = id
     emit('post', id)
   }
 
   function handleOpenNeighbor(id) {
     returnFocusPostId = id
+    focusedPostId.value = id
     emit('post', id)
   }
 
   function handleSelectCategory(id) {
-    if (id === props.categoryId && props.listPage === 1 && !selectedId.value) {
+    if (id === props.categoryId && !selectedId.value) {
       if (errorMessage.value) {
-        void loadPostList(1, id)
+        void loadPostList(id)
       }
       return
     }
-    listScrollTop = 0
+    focusedPostId.value = null
     emit('list', { categoryId: id, pageNum: 1 })
-  }
-
-  function handleSelectPage(nextPage) {
-    shouldFocusFirstPost = true
-    listScrollTop = 0
-    emit('list', { categoryId: props.categoryId, pageNum: nextPage })
   }
 
   function handleRetry() {
     if (selectedId.value) {
       void openPostDetail(selectedId.value)
     } else {
-      void loadPostList(requestedPage, requestedCategoryId)
+      void loadPostList(requestedCategoryId)
     }
   }
 
@@ -241,28 +275,30 @@ export function useBlogArchive({ props, emit, scrollerRef, detailRef, markdown, 
   watch(post, (value) => emit('post-title', value ? value.title : ''))
 
   watch(
-    () => [props.active, props.demo, props.postId, props.categoryId, props.listPage],
-    ([active, demo, id, catId, nextPage], prev) => {
-      if (!active) {
+    () => [props.active, props.preload, props.demo, props.postId, props.categoryId],
+    ([active, preload, demo, id, catId], prev) => {
+      if (!active && !preload) {
         resetAll()
         return
       }
-      if (prev && prev[1] !== demo) {
+      const demoChanged = Boolean(prev && prev[2] !== demo)
+      if (demoChanged) {
         categoriesLoaded = false
         loadedListKey = ''
+        focusedPostId.value = null
       }
       void ensureCategories()
-      if (id) {
-        if (id !== selectedId.value || (!post.value && !isLoading.value) || (prev && prev[1] !== demo)) {
+      if (active && id) {
+        if (id !== selectedId.value || (!post.value && !isLoading.value) || demoChanged) {
           void openPostDetail(id)
         }
         return
       }
-      const targetKey = listKeyOf(nextPage, catId)
-      if (selectedId.value) {
-        void closePostDetail(targetKey, nextPage, catId)
-      } else if (loadedListKey !== targetKey) {
-        void loadPostList(nextPage, catId)
+      const targetKey = listKeyOf(catId)
+      if (selectedId.value && active) {
+        void closePostDetail(targetKey, catId)
+      } else if (loadedListKey !== targetKey && !id) {
+        void loadPostList(catId)
       }
     },
     { immediate: true }
@@ -277,17 +313,19 @@ export function useBlogArchive({ props, emit, scrollerRef, detailRef, markdown, 
     categories,
     postList,
     total,
-    pageNum,
+    hasMore,
+    isLoadingMore,
     post,
     selectedId,
+    focusedPostId,
     isLoading,
     errorMessage,
     renderedHtml,
     adjacentPosts,
+    loadMorePosts,
     handleRequestPost,
     handleOpenNeighbor,
     handleSelectCategory,
-    handleSelectPage,
     handleRetry,
     handleGoBack
   }

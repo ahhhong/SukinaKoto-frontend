@@ -81,23 +81,20 @@
       <section
         id="me"
         ref="meSectionRef"
-        class="slide slide--blank"
+        class="slide slide--me"
         tabindex="-1"
         aria-label="Me 页面"
         :inert="pageIndex !== 4 || isTransitioning ? '' : null"
         :aria-hidden="pageIndex !== 4 ? 'true' : null"
       >
-        <div ref="meVisualRef" class="slide__visual">
-          <PageSurface
+        <div ref="meVisualRef" class="slide__visual slide__visual--me">
+          <MeSection
             :items="archiveCards"
-            current="me"
+            :active="pageIndex === 4"
             :busy="isTransitioning"
-            :surface="false"
-            light
             @navigate="handleNavigateCategory"
+            @back="handleReturnToArchive"
           />
-          <UnderConstruction />
-          <IcpFooter light />
         </div>
       </section>
     </main>
@@ -116,6 +113,7 @@ import IcpFooter from '@/components/IcpFooter.vue'
 import IntroSection from '@/views/portal/IntroSection.vue'
 import ArchiveSection from '@/views/portal/ArchiveSection.vue'
 import BlogSection from '@/views/portal/BlogSection.vue'
+import MeSection from '@/views/portal/MeSection.vue'
 import { useIntroStage } from '@/composables/useIntroStage'
 import { usePortalPager } from '@/composables/usePortalPager'
 import { buildArchiveCards } from '@/constants/blog'
@@ -271,10 +269,10 @@ watch(
   background: #fff;
 }
 
-.slide--blog {
+.slide--blog,
+.slide--me {
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  background: #12172c;
   scrollbar-width: none;
 
   &::-webkit-scrollbar {
@@ -282,12 +280,21 @@ watch(
   }
 }
 
+.slide--blog {
+  background: #12172c;
+}
+
+.slide--me {
+  background: #0c0e20;
+}
+
 .slide__visual {
   position: absolute;
   inset: 0;
 }
 
-.slide__visual--blog {
+.slide__visual--blog,
+.slide__visual--me {
   position: relative;
 }
 

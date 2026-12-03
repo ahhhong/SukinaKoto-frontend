@@ -6,8 +6,19 @@ const FINALE_DURATION_MS = 520
 
 /**
  * 将当前水墨扩散场绘制到目标 Canvas 上。
+ * transparent 模式下仅在人物不透明轮廓内显色，不涂黑底，适配破框漫画分镜。
  */
-export function drawInkCanvas({ surface, image, field, width, height, fit, positionX }) {
+export function drawInkCanvas({
+  surface,
+  image,
+  field,
+  width,
+  height,
+  fit,
+  positionX,
+  positionY = 0.5,
+  transparent = false
+}) {
   const stamp = getInkStamp()
   if (!surface || !image || !stamp || !width || !height || !image.naturalWidth) {
     return
@@ -42,9 +53,6 @@ export function drawInkCanvas({ surface, image, field, width, height, fit, posit
 
   context.setTransform(ratio, 0, 0, ratio, 0, 0)
   context.globalAlpha = 1
-  context.globalCompositeOperation = 'source-in'
-  context.fillStyle = COLOR_BACKDROP
-  context.fillRect(0, 0, width, height)
 
   const scale =
     fit === 'cover'
@@ -53,7 +61,18 @@ export function drawInkCanvas({ surface, image, field, width, height, fit, posit
   const drawWidth = image.naturalWidth * scale
   const drawHeight = image.naturalHeight * scale
   const drawX = (width - drawWidth) * positionX
-  const drawY = (height - drawHeight) * 0.5
+  const drawY = (height - drawHeight) * positionY
+
+  if (transparent) {
+    context.globalCompositeOperation = 'source-in'
+    context.drawImage(image, drawX, drawY, drawWidth, drawHeight)
+    context.globalCompositeOperation = 'source-over'
+    return
+  }
+
+  context.globalCompositeOperation = 'source-in'
+  context.fillStyle = COLOR_BACKDROP
+  context.fillRect(0, 0, width, height)
 
   context.globalCompositeOperation = 'source-atop'
   context.drawImage(image, drawX, drawY, drawWidth, drawHeight)

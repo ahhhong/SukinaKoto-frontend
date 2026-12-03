@@ -4,7 +4,7 @@ const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)'
 const TIMELINE_LENGTH = 1680
 const EXIT_END = 0.64
 const EXIT_DURATION = 280
-const ARCHIVE_DURATION = 160
+const ARCHIVE_DURATION = 420
 const TURN_THRESHOLD = 48
 
 export const BLOG_POSTER_LAYERS = Object.freeze([
@@ -84,9 +84,10 @@ export function useBlogPoster({ frameRef, heroRef, archiveRef, backgroundRef, ar
   function renderTurn() {
     const exit = Math.min(1, scrollPosition / EXIT_END)
     const rise = Math.max(0, (scrollPosition - EXIT_END) / (1 - EXIT_END))
-    const panel = props.reduced ? rise : rise * rise * (3 - 2 * rise)
+    const panel = props.reduced ? rise : 1 - (1 - rise) ** 3
     const styles = frameRef.value.style
-    styles.setProperty('--archive-offset', `${(1 - panel) * 100}%`)
+    styles.setProperty('--archive-progress', String(panel))
+    styles.setProperty('--archive-offset-x', `${(1 - panel) * 100}%`)
     styles.setProperty('--archive-visibility', rise > 0 ? 'visible' : 'hidden')
     styles.setProperty('--art-visibility', exit < 1 ? 'visible' : 'hidden')
     styles.setProperty('--art-opacity', String(props.reduced ? 1 : 1 - exit * 0.8))

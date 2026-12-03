@@ -2,7 +2,8 @@
   <span
     ref="rootRef"
     class="ink-reveal"
-    :style="{ '--ink-fit': fit, '--ink-position': `${positionX * 100}% 50%` }"
+    :class="{ 'ink-reveal--transparent': transparent }"
+    :style="{ '--ink-fit': fit, '--ink-position': `${positionX * 100}% ${positionY * 100}%` }"
     aria-hidden="true"
   >
     <img class="ink-reveal__line" :src="lineSrc" alt="" draggable="false" />
@@ -31,7 +32,9 @@ const props = defineProps({
   lineSrc: { type: String, required: true },
   colorSrc: { type: String, required: true },
   fit: { type: String, default: 'contain' },
-  positionX: { type: Number, default: 0.5 }
+  positionX: { type: Number, default: 0.5 },
+  positionY: { type: Number, default: 0.5 },
+  transparent: { type: Boolean, default: false }
 })
 
 const rootRef = ref(null)
@@ -92,7 +95,9 @@ function paint() {
     width,
     height,
     fit: props.fit,
-    positionX: props.positionX
+    positionX: props.positionX,
+    positionY: props.positionY,
+    transparent: props.transparent
   })
   surface.dataset.state = 'visible'
   layer.dataset.state = 'empty'
@@ -295,6 +300,35 @@ defineExpose({ setTracing, setFilled, movePointer, burst, reset })
   background: #000;
 }
 
+.ink-reveal--transparent {
+  .ink-reveal__line,
+  .ink-reveal__canvas,
+  .ink-reveal__color {
+    transform: scale(var(--ink-scale, 1));
+    transform-origin: var(--ink-position);
+    transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ink-reveal__line {
+    background: transparent;
+    mix-blend-mode: multiply;
+  }
+
+  .ink-reveal__color {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ink-reveal--transparent {
+    .ink-reveal__line,
+    .ink-reveal__canvas,
+    .ink-reveal__color {
+      transition: none;
+    }
+  }
+}
+
 .ink-reveal__canvas[data-state='visible'],
 .ink-reveal__color[data-state='full'] {
   visibility: visible;
@@ -318,7 +352,7 @@ defineExpose({ setTracing, setFilled, movePointer, burst, reset })
   top: 50%;
   border: 3px solid rgb(255 255 255 / 90%);
   border-radius: 50%;
-  box-shadow: 0 0 24px rgb(255 255 255 / 60%), inset 0 0 18px rgb(189 41 68 / 45%);
+  box-shadow: 0 0 24px rgb(255 255 255 / 60%), inset 0 0 18px rgb(123 63 228 / 45%);
   transform: translate(-50%, -50%) scale(0);
 }
 </style>

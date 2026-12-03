@@ -170,6 +170,11 @@ export function usePortalPager({
     await syncVisualToPath(pathname, transitionOptions)
   }
 
+  function isMeAtTop() {
+    const meSection = refs.meSectionRef.value
+    return !meSection || meSection.scrollTop <= 0
+  }
+
   function feedScrollDelta(delta, time) {
     if (!delta || !pager) {
       return
@@ -186,6 +191,8 @@ export function usePortalPager({
     const direction = gesture.push(delta, time)
     if (direction && pager.index === 1 && direction < 0) {
       void navigatePortalPath('/', { directional: true })
+    } else if (direction && pager.index === 4 && direction < 0 && isMeAtTop()) {
+      void navigatePortalPath('/archive', { directional: true })
     }
   }
 
@@ -196,12 +203,15 @@ export function usePortalPager({
     if (Math.abs(event.deltaX) > Math.abs(event.deltaY) || event.deltaY === 0) {
       return
     }
+    if (pager.index === 4 && (event.deltaY > 0 || !isMeAtTop())) {
+      return
+    }
     event.preventDefault()
     feedScrollDelta(normalizeWheel(event, window.innerHeight), performance.now())
   }
 
   function handleKeydown(event) {
-    if (!pager || pager.index === 2 || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) {
+    if (!pager || pager.index === 2 || pager.index === 4 || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) {
       return
     }
     if (event.target.closest?.('button, a, input, textarea, select, [contenteditable], [role="slider"]')) {
@@ -241,6 +251,9 @@ export function usePortalPager({
     const horizontal = Math.abs(touchState.x - next.clientX)
     touchState = { x: next.clientX, y: next.clientY }
     if (horizontal > Math.abs(delta) || !event.cancelable) {
+      return
+    }
+    if (pager.index === 4 && (delta > 0 || !isMeAtTop())) {
       return
     }
     event.preventDefault()
@@ -309,6 +322,9 @@ export function usePortalPager({
           introStage.resetIntro()
         } else {
           introStage.stopPlayback()
+        }
+        if (target === 4 && refs.meSectionRef.value) {
+          refs.meSectionRef.value.scrollTop = 0
         }
       },
       onIndex: setPageState,

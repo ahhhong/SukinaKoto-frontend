@@ -20,6 +20,17 @@
     </ul>
 
     <div class="intro-actions">
+      <Transition name="intro-tip">
+        <p
+          v-if="showActionHint"
+          class="intro-actions__tip"
+          role="note"
+          @click="isHintDismissed = true"
+        >
+          <span>可写弹幕留言，或直接跳过开场</span>
+          <span class="intro-actions__tip-arrow" aria-hidden="true">↓</span>
+        </p>
+      </Transition>
       <div
         ref="composerRef"
         :class="{ 'message-composer--open': isOpen }"
@@ -177,8 +188,10 @@ const draft = ref('')
 const isHovered = ref(false)
 const isPinned = ref(false)
 const isFocused = ref(false)
+const isHintDismissed = ref(false)
 
 const isOpen = computed(() => isHovered.value || isPinned.value || isFocused.value)
+const showActionHint = computed(() => props.active && !isOpen.value && !isHintDismissed.value)
 
 function handleDraftInput() {
   sendError.value = ''

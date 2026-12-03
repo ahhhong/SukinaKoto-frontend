@@ -1,7 +1,7 @@
 // 公共视觉与语义变量（同步给前台与 Element Plus 后台主题）
-$color-brand: #bd2944;
-$color-brand-dark: #a91e37;
-$color-brand-soft: #f8eaf0;
+$color-brand: #7b3fe4;
+$color-brand-dark: #6228c8;
+$color-brand-soft: #f3ecff;
 
 $color-ink-dark: #1c1c1c;
 $color-ink-light: #f5f5f5;
@@ -11,7 +11,7 @@ $color-blog-bg: #0c0e20;
 $color-blog-poster-bg: #12172c;
 $color-blog-ink: #f5f1ff;
 $color-blog-muted: #b5bdd7;
-$color-blog-accent: #ffa2b8;
+$color-blog-accent: #c49bff;
 $color-blog-line: #303650;
 
 $color-admin-bg: #f6f4f5;
@@ -42,12 +42,12 @@ $radius-lg: 12px;
   --hong-blog-accent: #{$color-blog-accent};
   --hong-blog-line: #{$color-blog-line};
 
-  // Element Plus 主题色统一到站点主色
+  // Element Plus 主题色统一到站点主色（水晶紫）
   --el-color-primary: #{$color-brand};
-  --el-color-primary-light-3: #d25b71;
-  --el-color-primary-light-5: #de8a99;
-  --el-color-primary-light-7: #ebb7c0;
-  --el-color-primary-light-8: #f2cfd5;
+  --el-color-primary-light-3: #9f72ef;
+  --el-color-primary-light-5: #b896f5;
+  --el-color-primary-light-7: #d3bef9;
+  --el-color-primary-light-8: #e3d5fb;
   --el-color-primary-light-9: #{$color-brand-soft};
   --el-color-primary-dark-2: #{$color-brand-dark};
 }

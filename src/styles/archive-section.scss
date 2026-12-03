@@ -3,238 +3,456 @@
   inset: 0;
   display: block;
   padding: 0;
+  background: #fff;
   color: var(--hong-ink-dark);
+
+  :deep(.page-nav) {
+    top: max(12px, calc(env(safe-area-inset-top) + 8px));
+    padding: 0 10px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 82%);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 10%);
+
+    a {
+      min-height: 36px;
+    }
+  }
 }
 
 .archive {
   position: relative;
   z-index: 2;
-  width: min(89vw, 1890px);
+  width: 100%;
   height: 100%;
-  margin: 0 auto;
-  padding: max(80px, calc(env(safe-area-inset-top) + 68px)) 0 max(28px, calc(env(safe-area-inset-bottom) + 24px));
+  padding: clamp(8px, 1vw, 14px);
   display: flex;
   flex-direction: column;
 }
 
-.archive__header {
+.archive__spread {
   position: relative;
-  min-height: clamp(82px, 9.3vh, 94px);
-  border-bottom: 2px solid var(--hong-ink-dark);
-  flex: none;
-}
-
-.archive__index {
-  display: inline-block;
-  padding: 5px 7px;
-  background: var(--hong-brand);
-  color: #fff;
-  font: 700 11px/1 ui-monospace, monospace;
-}
-
-.archive__title {
-  margin: 8px 0 0;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(2.7rem, 3.2vw, 3.5rem);
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -0.07em;
-}
-
-.archive__grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  gap: clamp(10px, 1.3vw, 16px);
-  min-height: 0;
-  margin-top: clamp(14px, 2.1vh, 22px);
   flex: 1;
+  min-height: 0;
+  width: 100%;
+  background: #fff;
+  overflow: hidden;
 }
 
 .archive__card {
-  position: relative;
-  min-width: 0;
-  min-height: 0;
+  --ink-scale: 1;
+  position: absolute;
+  inset: 0;
   padding: 0;
-  overflow: visible;
-  border: 2px solid var(--hong-ink-dark);
-  border-radius: 0;
+  border: 0;
   background: #fff;
   color: var(--hong-ink-dark);
   text-align: left;
   cursor: pointer;
-  transition: border-color 180ms ease, background-color 180ms ease;
+  overflow: hidden;
 
   &:focus-visible {
-    border-color: var(--hong-brand);
-    background: #fbf8f8;
-    outline: 3px solid var(--hong-brand);
-    outline-offset: 4px;
+    --ink-scale: 1.045;
+    outline: none;
 
-    .archive__card-arrow {
-      transform: translate(2px, -2px);
+    .archive__card-label {
+      transform: translateY(-3px);
+      border-left-color: var(--hong-brand);
+      background: rgb(255 255 255 / 96%);
+      box-shadow: 0 12px 28px rgb(15 16 24 / 22%), 0 2px 6px rgb(123 63 228 / 14%);
+    }
+
+    .archive__card-rule {
+      width: 24px;
+      background: var(--hong-brand);
     }
 
     .archive__card-name,
-    .archive__card-number {
+    .archive__card-number,
+    .archive__card-arrow {
       color: var(--hong-brand);
+    }
+
+    .archive__card-sub {
+      color: var(--hong-ink-dark);
+    }
+
+    .archive__card-arrow {
+      transform: translate(3px, -3px);
+      opacity: 1;
     }
   }
 }
 
+.archive__figure {
+  position: absolute;
+  pointer-events: none;
+}
+
+// 整块大长方形经 4 条精准斜线切割成 5 格，外边缘严丝合缝拼回一个完整长方形
 .archive__card--home {
-  grid-column: 1 / span 3;
-  grid-row: 1 / span 2;
-  overflow: hidden;
+  clip-path: polygon(0% 0%, 33% 0%, 27% 100%, 0% 100%);
+
+  .archive__figure {
+    left: 0%;
+    top: 0%;
+    width: 33%;
+    height: 100%;
+  }
+
+  .archive__card-label {
+    left: clamp(16px, 1.8vw, 28px);
+    bottom: clamp(14px, 1.8vh, 24px);
+  }
 }
 
 .archive__card--blog {
-  grid-column: 4 / span 4;
-  grid-row: 1;
+  clip-path: polygon(33% 0%, 66% 0%, 62% 49.25%, 29.88% 52%);
+
+  .archive__figure {
+    left: 29.88%;
+    top: 0%;
+    width: 36.12%;
+    height: 52%;
+  }
+
+  .archive__card-label {
+    left: 33.2%;
+    top: 39.5%;
+  }
 }
 
 .archive__card--works {
-  grid-column: 8 / span 5;
-  grid-row: 1;
+  clip-path: polygon(66% 0%, 100% 0%, 100% 46%, 62% 49.25%);
+
+  .archive__figure {
+    left: 62%;
+    top: 0%;
+    width: 38%;
+    height: 49.25%;
+  }
+
+  .archive__card-label {
+    left: 65%;
+    top: 37%;
+  }
 }
 
 .archive__card--me {
-  grid-column: 4 / span 5;
-  grid-row: 2;
+  clip-path: polygon(29.88% 52%, 68% 48.74%, 74% 100%, 27% 100%);
+
+  .archive__figure {
+    left: 27%;
+    top: 48.74%;
+    width: 47%;
+    height: 51.26%;
+  }
+
+  .archive__card-label {
+    left: 30.2%;
+    bottom: clamp(14px, 1.8vh, 24px);
+  }
 }
 
 .archive__card--backend {
-  grid-column: 9 / span 4;
-  grid-row: 2;
+  clip-path: polygon(68% 48.74%, 100% 46%, 100% 100%, 74% 100%);
+
+  .archive__figure {
+    left: 68%;
+    top: 46%;
+    width: 32%;
+    height: 54%;
+  }
+
+  .archive__card-label {
+    left: 75.5%;
+    bottom: clamp(14px, 1.8vh, 24px);
+  }
 }
 
 .archive__card--entering {
-  z-index: 3;
-  border-color: var(--hong-brand);
-  animation: archive-card-enter 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --ink-scale: 1.06;
 
-  .archive__card-arrow {
-    transform: translate(6px, -6px);
+  .archive__card-label {
+    transform: translateY(-4px);
+    border-left-color: var(--hong-brand);
+    background: rgb(255 255 255 / 98%);
+  }
+
+  .archive__card-rule {
+    width: 28px;
+    background: var(--hong-brand);
   }
 
   .archive__card-name,
-  .archive__card-number {
+  .archive__card-number,
+  .archive__card-arrow {
     color: var(--hong-brand);
   }
-}
 
-@keyframes archive-card-enter {
-  0% {
-    transform: scale(1);
-  }
-  18% {
-    transform: scale(0.985);
-  }
-  100% {
-    transform: scale(1.012);
+  .archive__card-arrow {
+    transform: translate(6px, -6px);
+    opacity: 1;
   }
 }
 
 .archive__card-label {
   position: absolute;
-  z-index: 1;
-  left: 12px;
-  bottom: 12px;
+  z-index: 3;
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  min-width: clamp(145px, 12vw, 185px);
-  padding: 10px 13px;
-  border: 1px solid var(--hong-ink-dark);
-  background: #fff;
-  box-shadow: 4px 4px 0 var(--hong-ink-dark);
+  flex-direction: column;
+  gap: 5px;
+  min-width: clamp(132px, 11vw, 178px);
+  padding: 9px 14px 10px 13px;
+  border-left: 3px solid var(--hong-ink-dark);
+  background: rgb(255 255 255 / 90%);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 22px rgb(15 16 24 / 15%), 0 1px 3px rgb(15 16 24 / 10%);
+  pointer-events: none;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, background-color 220ms ease,
+    box-shadow 260ms ease;
+}
+
+.archive__card-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
 
 .archive__card-number {
-  align-self: flex-start;
-  color: var(--hong-ink-dark);
-  font: 500 11px/1.1 ui-monospace, monospace;
+  color: rgb(28 28 28 / 64%);
+  font: 700 clamp(10px, 0.72vw, 11px) / 1 ui-monospace, 'Cascadia Code', Consolas, monospace;
+  letter-spacing: 0.08em;
+  transition: color 220ms ease;
+}
+
+.archive__card-rule {
+  display: inline-block;
+  width: 14px;
+  height: 1px;
+  background: rgb(28 28 28 / 32%);
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease;
+}
+
+.archive__card-sub {
+  color: rgb(28 28 28 / 66%);
+  font: 500 clamp(10px, 0.75vw, 12px) / 1 system-ui, -apple-system, 'Noto Sans SC', sans-serif;
+  letter-spacing: 0.08em;
+  transition: color 220ms ease;
+}
+
+.archive__card-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .archive__card-name {
-  font: 900 clamp(1.2rem, 1.55vw, 1.75rem) / 1 system-ui, sans-serif;
-  letter-spacing: -0.05em;
+  color: var(--hong-ink-dark);
+  font: 900 clamp(1.15rem, 1.55vw, 1.8rem) / 1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  letter-spacing: -0.04em;
+  transition: color 220ms ease;
 }
 
 .archive__card-arrow {
-  margin-left: auto;
-  font: 600 1.2rem/1 system-ui, sans-serif;
-  transition: transform 180ms ease;
+  color: rgb(28 28 28 / 54%);
+  font: 600 clamp(0.95rem, 1.1vw, 1.2rem) / 1 system-ui, sans-serif;
+  opacity: 0.72;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), color 220ms ease, opacity 220ms ease;
+}
+
+// 精准等宽 SVG 分镜切割线：14px 黑底线 + 10px 纯白沟槽 = 两侧精确 2px 漫画分镜黑框
+.archive__cuts {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.archive__cuts--mobile {
+  display: none;
+}
+
+.archive__cut-borders line {
+  stroke: var(--hong-ink-dark);
+  stroke-width: 14px;
+  stroke-linecap: square;
+}
+
+.archive__cut-gutters line {
+  stroke: #fff;
+  stroke-width: 10px;
+  stroke-linecap: square;
+}
+
+.archive__outer-frame {
+  stroke: var(--hong-ink-dark);
+  stroke-width: 4px;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .archive__card:hover {
-    border-color: var(--hong-brand);
-    background: #fbf8f8;
+    --ink-scale: 1.045;
 
-    .archive__card-arrow {
-      transform: translate(2px, -2px);
+    .archive__card-label {
+      transform: translateY(-3px);
+      border-left-color: var(--hong-brand);
+      background: rgb(255 255 255 / 96%);
+      box-shadow: 0 12px 28px rgb(15 16 24 / 22%), 0 2px 6px rgb(123 63 228 / 14%);
+    }
+
+    .archive__card-rule {
+      width: 24px;
+      background: var(--hong-brand);
     }
 
     .archive__card-name,
-    .archive__card-number {
+    .archive__card-number,
+    .archive__card-arrow {
       color: var(--hong-brand);
+    }
+
+    .archive__card-sub {
+      color: var(--hong-ink-dark);
+    }
+
+    .archive__card-arrow {
+      transform: translate(3px, -3px);
+      opacity: 1;
     }
   }
 }
 
 @media (max-width: 760px) {
   .archive {
-    width: calc(100% - 32px);
+    padding: max(46px, calc(env(safe-area-inset-top) + 42px)) 8px max(24px, calc(env(safe-area-inset-bottom) + 20px));
   }
 
-  .archive__header {
-    min-height: 84px;
+  .archive__cuts--desktop {
+    display: none;
   }
 
-  .archive__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(3, minmax(0, 1fr));
-    gap: 10px;
+  .archive__cuts--mobile {
+    display: block;
+  }
+
+  .archive__cut-borders line {
+    stroke-width: 11px;
+  }
+
+  .archive__cut-gutters line {
+    stroke-width: 7px;
   }
 
   .archive__card--home {
-    grid-column: 1;
-    grid-row: 1 / span 2;
+    clip-path: polygon(0% 0%, 48% 0%, 44% 66.68%, 0% 68%);
+
+    .archive__figure {
+      left: 0%;
+      top: 0%;
+      width: 48%;
+      height: 68%;
+    }
+
+    .archive__card-label {
+      left: 3.5%;
+      top: 55.5%;
+      bottom: auto;
+    }
   }
 
   .archive__card--blog {
-    grid-column: 2;
-    grid-row: 1;
+    clip-path: polygon(48% 0%, 100% 0%, 100% 35%, 46.08% 32%);
+
+    .archive__figure {
+      left: 46.08%;
+      top: 0%;
+      width: 53.92%;
+      height: 35%;
+    }
+
+    .archive__card-label {
+      left: 50%;
+      top: 21.5%;
+    }
   }
 
   .archive__card--works {
-    grid-column: 2;
-    grid-row: 2;
+    clip-path: polygon(46.08% 32%, 100% 35%, 100% 65%, 44% 66.68%);
+
+    .archive__figure {
+      left: 44%;
+      top: 32%;
+      width: 56%;
+      height: 34.68%;
+    }
+
+    .archive__card-label {
+      left: 48%;
+      top: 54%;
+    }
   }
 
   .archive__card--me {
-    grid-column: 1;
-    grid-row: 3;
+    clip-path: polygon(0% 68%, 52% 66.44%, 56% 100%, 0% 100%);
+
+    .archive__figure {
+      left: 0%;
+      top: 66.44%;
+      width: 56%;
+      height: 33.56%;
+    }
+
+    .archive__card-label {
+      left: 3.5%;
+      bottom: 2.5%;
+    }
   }
 
   .archive__card--backend {
-    grid-column: 2;
-    grid-row: 3;
+    clip-path: polygon(52% 66.44%, 100% 65%, 100% 100%, 56% 100%);
+
+    .archive__figure {
+      left: 52%;
+      top: 65%;
+      width: 48%;
+      height: 35%;
+    }
+
+    .archive__card-label {
+      left: 58%;
+      bottom: 2.5%;
+    }
   }
 
   .archive__card-label {
-    left: 8px;
-    bottom: 8px;
-    gap: 6px;
     min-width: 0;
-    max-width: calc(100% - 20px);
-    padding: 8px;
-    box-shadow: 3px 3px 0 var(--hong-ink-dark);
+    gap: 3px;
+    padding: 6px 9px 7px 9px;
+    border-left-width: 2px;
+  }
+
+  .archive__card-kicker {
+    gap: 5px;
+  }
+
+  .archive__card-rule {
+    width: 8px;
+  }
+
+  .archive__card-sub {
+    font-size: 9px;
+  }
+
+  .archive__card-main {
+    gap: 6px;
   }
 
   .archive__card-name {
-    font-size: clamp(0.85rem, 3.5vw, 1.25rem);
+    font-size: clamp(0.85rem, 3.4vw, 1.12rem);
   }
 
   .archive__card-number {
@@ -242,17 +460,17 @@
   }
 
   .archive__card-arrow {
-    font-size: 0.9rem;
+    font-size: 0.82rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .archive__card,
+  .archive__card-label,
+  .archive__card-rule,
+  .archive__card-sub,
+  .archive__card-name,
+  .archive__card-number,
   .archive__card-arrow {
     transition: none;
-  }
-
-  .archive__card--entering {
-    animation: none;
   }
 }

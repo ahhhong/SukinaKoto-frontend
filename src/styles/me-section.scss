@@ -1,0 +1,456 @@
+@use './variables' as *;
+
+// Me 页面主题变量（默认深色精装刊物风，与 Blog 视觉语言一致；预留浅色主题骨架）
+.me-page {
+  --me-bg: #{$color-blog-bg};
+  --me-cover-bg: #171a31;
+  --me-ink: #{$color-blog-ink};
+  --me-muted: #{$color-blog-muted};
+  --me-line: #{$color-blog-line};
+  --me-line-soft: rgb(48 54 80 / 62%);
+  --me-accent: #{$color-blog-accent};
+  --me-accent-soft: rgb(196 155 255 / 12%);
+  --me-accent-border: rgb(196 155 255 / 54%);
+  --me-inner-frame: rgb(243 232 255 / 26%);
+  --me-shadow: rgb(0 0 0 / 28%);
+
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--me-bg);
+  color: var(--me-ink);
+  font-family: $font-sans;
+  overflow-x: clip;
+}
+
+// 预留浅色主题变量，后续接入主题切换开关时可直接切换 data-me-theme="light"
+.me-page[data-me-theme='light'] {
+  --me-bg: #ffffff;
+  --me-cover-bg: #f6f4f5;
+  --me-ink: #{$color-ink-dark};
+  --me-muted: #{$color-ink-muted};
+  --me-line: #d8d2d6;
+  --me-line-soft: rgb(28 28 28 / 12%);
+  --me-accent: #{$color-brand};
+  --me-accent-soft: rgb(123 63 228 / 9%);
+  --me-accent-border: rgb(123 63 228 / 55%);
+  --me-inner-frame: rgb(28 28 28 / 18%);
+  --me-shadow: rgb(28 28 28 / 12%);
+}
+
+.me-page__nav {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  height: 58px;
+  background: linear-gradient(180deg, var(--me-bg) 56%, transparent);
+}
+
+.me-shell {
+  width: min(82vw, 1040px);
+  margin: 0 auto;
+  padding: clamp(28px, 5vh, 56px) 0 44px;
+}
+
+.me-eyebrow {
+  margin: 0 0 18px;
+  color: var(--me-accent);
+  font: 500 0.75rem/1.4 $font-mono;
+  letter-spacing: 0.18em;
+}
+
+// 01 首屏扉页名片
+.me-hero {
+  display: block;
+  padding-bottom: clamp(44px, 7vh, 76px);
+  border-bottom: 1px solid var(--me-line);
+}
+
+.me-hero__copy {
+  max-width: 44rem;
+}
+
+.me-hero__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 18px;
+  margin: 0 0 22px;
+  line-height: 1.04;
+}
+
+.me-hero__name {
+  font-family: $font-serif;
+  font-size: clamp(2.8rem, 5.4vw, 4.3rem);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.me-hero__signature {
+  color: var(--me-accent);
+  font-family: 'Kaushan Script', cursive;
+  font-size: clamp(1.55rem, 2.8vw, 2.2rem);
+  font-weight: 400;
+}
+
+.me-hero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--me-muted);
+  font: 400 0.8125rem/1.5 $font-mono;
+}
+
+.me-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--me-ink);
+}
+
+.me-status__mark {
+  width: 6px;
+  height: 6px;
+  background: var(--me-accent);
+  transform: rotate(45deg);
+}
+
+// 通用刊物章节头
+.me-block {
+  padding: clamp(44px, 7vh, 72px) 0;
+  border-bottom: 1px solid var(--me-line);
+}
+
+.me-block--contact {
+  border-bottom: none;
+}
+
+.me-block__head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 30px;
+}
+
+.me-block__index {
+  color: var(--me-accent);
+  font: 500 0.75rem/1 $font-mono;
+  letter-spacing: 0.14em;
+}
+
+.me-block__title {
+  margin: 0;
+  font-family: $font-serif;
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.me-block__sub {
+  color: var(--me-muted);
+  font-size: 0.8125rem;
+}
+
+// 02 关于我（书刊双栏 + 细线注脚表）
+.me-about {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
+  gap: clamp(28px, 4.5vw, 60px);
+  align-items: start;
+}
+
+.me-about__text {
+  p {
+    margin: 0 0 18px;
+    color: var(--me-muted);
+    font-size: 0.95rem;
+    line-height: 1.92;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+}
+
+.me-keywords {
+  margin: 0;
+  border-top: 1px solid var(--me-line);
+}
+
+.me-keywords__row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--me-line-soft);
+}
+
+.me-keywords__label {
+  color: var(--me-ink);
+  font-family: $font-serif;
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.me-keywords__desc {
+  margin: 0;
+  color: var(--me-muted);
+  font-size: 0.85rem;
+  line-height: 1.65;
+}
+
+// 03 SukinaKoto 兴趣志（直角刊物四格栏）
+.me-interests {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--me-line);
+  border-left: 1px solid var(--me-line);
+}
+
+.me-column {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(20px, 2.5vw, 28px);
+  border-right: 1px solid var(--me-line);
+  border-bottom: 1px solid var(--me-line);
+  transition: background-color 200ms ease;
+
+  &:hover {
+    background: var(--me-accent-soft);
+
+    .me-column__title-text {
+      color: var(--me-accent);
+      background-size: 100% 1.5px;
+    }
+  }
+}
+
+.me-column__eyebrow {
+  margin-bottom: 10px;
+  color: var(--me-accent);
+  font: 500 0.7rem/1.2 $font-mono;
+  letter-spacing: 0.16em;
+}
+
+.me-column__title {
+  margin: 0 0 10px;
+  font-family: $font-serif;
+  font-size: 1.2rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.me-column__title-text {
+  padding-bottom: 2px;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  background-size: 0% 1.5px;
+  transition: color 200ms ease, background-size 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.me-column__desc {
+  margin: 0 0 18px;
+  color: var(--me-muted);
+  font-size: 0.88rem;
+  line-height: 1.78;
+}
+
+.me-column__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.me-tag {
+  padding: 2px 8px;
+  border: 1px solid var(--me-line);
+  color: var(--me-muted);
+  font: 500 0.74rem/1.5 $font-mono;
+}
+
+// 04 技能概览
+.me-skills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(20px, 3vw, 36px);
+}
+
+.me-skill-group {
+  padding-top: 18px;
+  border-top: 1px solid var(--me-line);
+}
+
+.me-skill-group__label {
+  margin: 0 0 12px;
+  color: var(--me-ink);
+  font-family: $font-serif;
+  font-size: 0.96rem;
+  font-weight: 500;
+}
+
+.me-skill-group__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// 05 联系方式（书刊目录式行列表）
+.me-contact__note {
+  max-width: 38rem;
+  margin: 0 0 26px;
+  color: var(--me-muted);
+  font-size: 0.94rem;
+  line-height: 1.8;
+}
+
+.me-contact__list {
+  border-top: 1px solid var(--me-line);
+}
+
+.me-contact-row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 18px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--me-line-soft);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease, padding-left 180ms ease;
+
+  &:hover {
+    padding-left: 14px;
+    border-bottom-color: var(--me-accent-border);
+    background: var(--me-accent-soft);
+
+    .me-contact-row__value,
+    .me-contact-row__action {
+      color: var(--me-accent);
+    }
+
+    .me-contact-row__action span {
+      transform: translate(3px, -3px);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--me-accent);
+    outline-offset: -2px;
+  }
+}
+
+.me-contact-row--copied {
+  border-bottom-color: var(--me-accent);
+
+  .me-contact-row__action {
+    color: var(--me-accent);
+  }
+}
+
+.me-contact-row__label {
+  color: var(--me-muted);
+  font: 500 0.72rem/1.3 $font-mono;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.me-contact-row__value {
+  color: var(--me-ink);
+  font-family: $font-serif;
+  font-size: 1.02rem;
+  word-break: break-all;
+  transition: color 180ms ease;
+}
+
+.me-contact-row__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--me-muted);
+  font: 500 0.78rem/1.3 $font-mono;
+  white-space: nowrap;
+  transition: color 180ms ease;
+
+  span {
+    display: inline-block;
+    transition: transform 180ms ease;
+  }
+}
+
+.me-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 28px;
+  border-top: 1px solid var(--me-line);
+}
+
+.me-footer__back {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--me-line);
+  background: transparent;
+  color: var(--me-muted);
+  font: 500 0.8125rem/1.4 $font-sans;
+  cursor: pointer;
+  transition: border-color 180ms ease, color 180ms ease, background-color 180ms ease;
+
+  &:hover {
+    border-color: var(--me-accent-border);
+    background: var(--me-accent-soft);
+    color: var(--me-accent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--me-accent);
+    outline-offset: -2px;
+  }
+}
+
+@media (max-width: 780px) {
+  .me-shell {
+    width: calc(100% - 32px);
+  }
+
+  .me-about,
+  .me-interests,
+  .me-skills {
+    grid-template-columns: 1fr;
+  }
+
+  .me-contact-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+
+  .me-contact-row__label {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .me-column,
+  .me-column__title-text,
+  .me-contact-row,
+  .me-contact-row__value,
+  .me-contact-row__action,
+  .me-contact-row__action span,
+  .me-footer__back {
+    transition: none;
+    transform: none;
+  }
+}

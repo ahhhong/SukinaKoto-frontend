@@ -1,10 +1,24 @@
 <template>
-  <div class="blog">
+  <div
+    class="blog"
+    :class="{ 'blog--detail': Boolean(selectedId) }"
+    @wheel="handleContainerWheel"
+    @keydown="handleContainerKeydown"
+  >
     <header class="blog__header">
       <h2 id="blog-heading">{{ demo ? '博客演示' : '文章归档' }}</h2>
       <div class="blog__actions">
         <a v-if="!demo && !selectedId" class="blog__demo-link" href="/blog/posts?blog=demo">查看演示</a>
-        <button type="button" class="blog__back" :disabled="busy" @click="handleGoBack">
+        <button
+          v-if="!selectedId"
+          type="button"
+          class="blog__back"
+          :disabled="busy || isViewTransitioning"
+          @click="$emit('back-poster')"
+        >
+          返回封面
+        </button>
+        <button type="button" class="blog__back" :disabled="busy || isViewTransitioning" @click="handleGoBack">
           {{ selectedId ? '返回文章列表' : '返回分类' }}
         </button>
       </div>
@@ -14,7 +28,11 @@
     <div
       ref="scrollerRef"
       class="blog__scroll"
-      :class="{ 'blog__scroll--detail': Boolean(selectedId) }"
+      :class="{
+        'blog__scroll--detail': Boolean(selectedId),
+        'blog__scroll--grid': !selectedId && viewMode === 'grid',
+        'blog__scroll--rail': !selectedId && viewMode === 'rail'
+      }"
       tabindex="0"
       role="region"
       aria-labelledby="blog-heading"
@@ -38,17 +56,25 @@
       />
       <BlogPostList
         v-else
+        ref="postListRef"
+        v-model:search-query="searchQuery"
+        :view-mode="viewMode"
+        :view-transitioning="isViewTransitioning"
+        :active="active && !selectedId"
         :categories="categories"
         :category-id="categoryId"
         :post-list="postList"
+        :focused-post-id="focusedPostId"
         :loading="isLoading"
+        :loading-more="isLoadingMore"
+        :has-more="hasMore"
         :error="errorMessage"
-        :page-num="pageNum"
-        :page-size="PUBLIC_BLOG_PAGE_SIZE"
         :total="total"
-        @select-category="handleSelectCategory"
-        @open-post="handleRequestPost"
-        @change-page="handleSelectPage"
+        @update:view-mode="handleSwitchViewMode"
+        @select-category="handleSelectCategorySafe"
+        @open-post="handleRequestPostSafe"
+        @focus-change="handleFocusChange"
+        @load-more="loadMorePosts"
         @retry="handleRetry"
       />
 
@@ -79,17 +105,18 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useBlogArchive } from '@/composables/useBlogArchive'
 import { useBlogMarkdown } from '@/composables/useBlogMarkdown'
 import { useBlogReading } from '@/composables/useBlogReading'
-import { PUBLIC_BLOG_PAGE_SIZE } from '@/constants/blog'
+import { useBlogViewTransition } from '@/composables/useBlogViewTransition'
 import IcpFooter from '@/components/IcpFooter.vue'
 import BlogPostList from '@/views/portal/BlogPostList.vue'
 import BlogPostDetail from '@/views/portal/BlogPostDetail.vue'
 
 const props = defineProps({
   active: { type: Boolean, default: false },
+  preload: { type: Boolean, default: false },
   busy: { type: Boolean, default: false },
   demo: { type: Boolean, default: false },
   reduced: { type: Boolean, default: false },
@@ -98,10 +125,13 @@ const props = defineProps({
   listPage: { type: Number, default: 1 }
 })
 
-const emit = defineEmits(['back', 'post', 'list', 'post-title'])
+const emit = defineEmits(['back', 'back-poster', 'post', 'list', 'post-title'])
 
 const scrollerRef = ref(null)
 const detailRef = ref(null)
+const postListRef = ref(null)
+const viewMode = ref('rail')
+const searchQuery = ref('')
 const markdownElementRef = computed(() => detailRef.value?.getMarkdownElement() ?? null)
 
 const markdown = useBlogMarkdown()
@@ -125,23 +155,96 @@ const {
   categories,
   postList,
   total,
-  pageNum,
+  hasMore,
+  isLoadingMore,
   post,
   selectedId,
+  focusedPostId,
   isLoading,
   errorMessage,
   renderedHtml,
   adjacentPosts,
+  loadMorePosts,
   handleRequestPost,
   handleOpenNeighbor,
   handleSelectCategory,
-  handleSelectPage,
   handleRetry,
   handleGoBack
 } = useBlogArchive({ props, emit, scrollerRef, detailRef, markdown, reading })
 
+const { isViewTransitioning, switchViewMode, cancelTransition } = useBlogViewTransition({
+  viewMode,
+  scrollerRef,
+  getStageElement: () => postListRef.value?.getStageElement() ?? null,
+  isReduced: () => props.reduced
+})
+
+function handleSwitchViewMode(nextMode) {
+  if (!props.active || selectedId.value) {
+    return
+  }
+  void switchViewMode(nextMode)
+}
+
+function handleRequestPostSafe(id) {
+  if (isViewTransitioning.value) {
+    return
+  }
+  handleRequestPost(id)
+}
+
+function handleSelectCategorySafe(id) {
+  if (isViewTransitioning.value) {
+    return
+  }
+  handleSelectCategory(id)
+}
+
 function handleScroll() {
-  syncReadingState(Boolean(selectedId.value && post.value))
+  if (selectedId.value && post.value) {
+    syncReadingState(true)
+    return
+  }
+  syncReadingState(false)
+  if (
+    viewMode.value === 'grid' &&
+    !isViewTransitioning.value &&
+    hasMore.value &&
+    !searchQuery.value.trim() &&
+    scrollerRef.value
+  ) {
+    const { scrollTop, clientHeight, scrollHeight } = scrollerRef.value
+    if (scrollHeight - scrollTop - clientHeight < 240) {
+      void loadMorePosts()
+    }
+  }
+}
+
+function handleFocusChange(id) {
+  focusedPostId.value = id
+}
+
+function handleContainerWheel(event) {
+  if (!props.active || selectedId.value) {
+    return
+  }
+  if (isViewTransitioning.value) {
+    if (event.cancelable) {
+      event.preventDefault()
+    }
+    return
+  }
+  if (viewMode.value !== 'rail') {
+    return
+  }
+  postListRef.value?.handleWheel(event)
+}
+
+function handleContainerKeydown(event) {
+  if (!props.active || selectedId.value || isViewTransitioning.value || viewMode.value !== 'rail') {
+    return
+  }
+  postListRef.value?.handleKeydown(event)
 }
 
 function handleLightboxBackdropClick(event) {
@@ -149,6 +252,19 @@ function handleLightboxBackdropClick(event) {
     closeLightbox()
   }
 }
+
+watch(
+  () => [props.active, props.preload, selectedId.value],
+  ([active, preload, postId]) => {
+    if (!active || postId) {
+      cancelTransition()
+    }
+    if (!active && !preload) {
+      viewMode.value = 'rail'
+      searchQuery.value = ''
+    }
+  }
+)
 </script>
 
 <style lang="scss" scoped>
@@ -161,6 +277,14 @@ function handleLightboxBackdropClick(event) {
   color: var(--hong-blog-ink);
 }
 
+.blog--detail {
+  background: var(--hong-blog-bg);
+
+  .blog__header {
+    opacity: 1;
+  }
+}
+
 .blog__header {
   position: relative;
   display: flex;
@@ -169,9 +293,10 @@ function handleLightboxBackdropClick(event) {
   justify-content: space-between;
   flex: none;
   gap: 2px 18px;
-  width: min(82vw, 1040px);
+  width: min(88vw, 1140px);
   margin-inline: auto;
   padding-block: 2px 10px;
+  opacity: var(--archive-progress, 1);
 
   h2 {
     margin: 0;
@@ -183,14 +308,14 @@ function handleLightboxBackdropClick(event) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 16px;
+  gap: 6px 12px;
 }
 
 .blog__demo-link,
 .blog__back {
   display: inline-flex;
   align-items: center;
-  min-height: 42px;
+  min-height: 38px;
   color: var(--hong-blog-muted);
   font: 500 0.8125rem/1.4 system-ui, sans-serif;
 
@@ -232,13 +357,25 @@ function handleLightboxBackdropClick(event) {
 .blog__scroll {
   flex: 1;
   min-height: 0;
-  overflow: hidden auto;
-  padding-bottom: max(32px, env(safe-area-inset-bottom));
   color-scheme: dark;
   scrollbar-color: #4e5778 transparent;
+
+  &:focus {
+    outline: none;
+  }
 }
 
+.blog__scroll--rail {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+.blog__scroll--grid,
 .blog__scroll--detail {
+  overflow: hidden auto;
+  padding-bottom: max(32px, env(safe-area-inset-bottom));
   overscroll-behavior-y: contain;
 }
 

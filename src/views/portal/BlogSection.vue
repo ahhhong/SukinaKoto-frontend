@@ -69,6 +69,7 @@
       >
         <BlogArchiveView
           :active="isArchiveActive"
+          :preload="active"
           :busy="busy"
           :demo="demo"
           :reduced="reduced"
@@ -76,6 +77,7 @@
           :category-id="categoryId"
           :list-page="listPage"
           @back="$emit('back')"
+          @back-poster="backToPoster"
           @post="$emit('post', $event)"
           @list="$emit('list', $event)"
           @post-title="$emit('post-title', $event)"
@@ -170,6 +172,10 @@ defineExpose({ backToPoster, openArchive })
   overflow: hidden;
   background: #12172c;
   opacity: 0;
+
+  :deep(.icp-footer) {
+    opacity: var(--poster-copy-opacity, 1);
+  }
 }
 
 .blog-poster--ready {
@@ -273,9 +279,8 @@ defineExpose({ backToPoster, openArchive })
 
 .blog-archive {
   z-index: 3;
-  background: var(--hong-blog-bg);
+  background: rgb(12 14 32 / calc(var(--archive-progress, 0) * 0.94));
   visibility: var(--archive-visibility, hidden);
-  transform: translateY(var(--archive-offset, 100%));
 }
 
 @media (max-width: 760px) and (orientation: portrait) {

@@ -60,6 +60,66 @@
   pointer-events: auto;
 }
 
+.intro-actions__tip {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 12px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 11px;
+  border: 1px solid rgb(237 202 144 / 36%);
+  border-radius: 4px;
+  background: rgb(14 16 18 / 78%);
+  backdrop-filter: blur(6px);
+  color: #f5ebd6;
+  font: 500 0.75rem/1.4 system-ui, 'Noto Sans SC', sans-serif;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 38%);
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    right: 40px;
+    width: 8px;
+    height: 8px;
+    border-right: 1px solid rgb(237 202 144 / 36%);
+    border-bottom: 1px solid rgb(237 202 144 / 36%);
+    background: rgb(14 16 18 / 86%);
+    transform: translateY(-50%) rotate(45deg);
+  }
+}
+
+.intro-actions__tip-arrow {
+  color: #edca90;
+  animation: intro-tip-bob 2.2s ease-in-out infinite;
+}
+
+@keyframes intro-tip-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(2px);
+  }
+}
+
+.intro-tip-enter-active,
+.intro-tip-leave-active {
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.intro-tip-enter-from,
+.intro-tip-leave-to {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
 .message-dialog {
   position: absolute;
   right: 0;
@@ -239,8 +299,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .message-dialog {
+  .message-dialog,
+  .intro-tip-enter-active,
+  .intro-tip-leave-active {
     transition: none;
+  }
+
+  .intro-actions__tip-arrow {
+    animation: none;
   }
 
   .danmaku__message {
